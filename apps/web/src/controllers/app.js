@@ -20,6 +20,7 @@ export class AppController {
     this.loadingData = new Map();
     this.storyContexts = new Map();
     this.epicStoryContexts = new Map();
+    this.epicTaskContexts = new Map();
     this.selectionVersion = 0;
     this.selected = { epic: null, story: null, task: null, character: null };
     this.activePanel = "";
@@ -185,6 +186,7 @@ export class AppController {
         this.loadingData.clear();
         this.storyContexts.clear();
         this.epicStoryContexts.clear();
+        this.epicTaskContexts.clear();
         this.selectionVersion += 1;
         this.selected = { epic: null, story: null, task: null, character: null };
         this.activePanel = "";
@@ -241,7 +243,7 @@ export class AppController {
       };
       await Promise.all((needsByPanel[panel] || []).map(key => {
         if (key === "storyContext") return this.ensureStoryContext(this.selected.story.id);
-        if (key === "epicStories") return this.ensureEpicStories(this.selected.epic?.id);
+        if (key === "epicStories") return this.ensureEpicContext(this.selected.epic?.id);
         return this.ensureData(key);
       }));
       if (this.activePanel === panel) {
@@ -394,7 +396,7 @@ export class AppController {
           }
         }
       } else if (kind === "epics") {
-        await this.ensureEpicStories(item.id);
+        await this.ensureEpicContext(item.id);
       }
       if (selectionVersion !== this.selectionVersion || this.activePanel !== panel) return;
       this.message = "";
@@ -438,6 +440,46 @@ export class AppController {
     }
   }
 
+  async ensureEpicContext(epicId) {
+    const stories = await this.ensureEpicStories(epicId);
+    const projectId = this.selectedProject?.id;
+    const cacheKey = `${projectId}:${epicId}`;
+    if (this.epicTaskContexts.has(cacheKey)) return this.epicTaskContexts.get(cacheKey);
+    const requestKey = `epic-tasks:${cacheKey}`;
+    if (this.loadingData.has(requestKey)) return this.loadingData.get(requestKey);
+
+    const pending = (async () => {
+      const contexts = [];
+      const queue = [...stories];
+      const worker = async () => {
+        while (queue.length) {
+          const story = queue.shift();
+          const storyId = story.id;
+          try {
+            const context = await this.ensureStoryContext(storyId);
+            contexts.push({ story: context.story || story, tasks: context.tasks || [] });
+          } catch (error) {
+            // Keep the Epic roster useful even if one Story's task request fails.
+            contexts.push({ story, tasks: [], error: error.message });
+          }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(4, queue.length) }, worker));
+      const result = contexts;
+      if (String(this.selectedProject?.id) === String(projectId)) {
+        this.epicTaskContexts.set(cacheKey, result);
+      }
+      return result;
+    })();
+
+    this.loadingData.set(requestKey, pending);
+    try {
+      return await pending;
+    } finally {
+      this.loadingData.delete(requestKey);
+    }
+  }
+
   getMyStories() {
     const stories = new Map();
     for (const task of this.worldData.myTasks) {
@@ -466,10 +508,16 @@ export class AppController {
   }
 
   buildCharacterRoster() {
-    const tasks = this.worldData.tasks || [];
     const story = this.selected.story;
+    const epic = this.selected.epic;
+    const epicContexts = epic && !story
+      ? (this.epicTaskContexts.get(`${this.selectedProject?.id}:${epic.id}`) || [])
+      : [];
+    const contexts = story
+      ? [{ story, tasks: this.worldData.tasks || [] }]
+      : epicContexts;
     const users = new Map();
-    const add = (userId, user, task) => {
+    const add = (userId, user, item, type) => {
       if (userId === null || userId === undefined) return;
       if (this.user?.id !== undefined && String(userId) === String(this.user.id)) return;
       const key = String(userId);
@@ -477,25 +525,28 @@ export class AppController {
         ...(user || {}),
         id: userId,
         full_name: user?.full_name || user?.full_name_display || user?.username || `User #${userId}`,
-        assignedTasks: []
+        assignedTasks: [],
+        assignedStories: [],
+        assignedEpics: epic ? [epic] : []
       });
       const person = users.get(key);
-      if (task && !person.assignedTasks.some(item => String(item.id) === String(task.id))) {
-        person.assignedTasks.push(task);
-      }
+      const field = type === "task" ? "assignedTasks" : "assignedStories";
+      if (item && !person[field].some(entry => String(entry.id) === String(item.id))) person[field].push(item);
     };
 
-    if (story?.assigned_to !== null && story?.assigned_to !== undefined) {
-      add(story.assigned_to, story.assigned_to_extra_info, null);
+    for (const context of contexts) {
+      const currentStory = context.story;
+      if (currentStory?.assigned_to !== null && currentStory?.assigned_to !== undefined) {
+        add(currentStory.assigned_to, currentStory.assigned_to_extra_info, currentStory, "story");
+      }
+      for (const task of context.tasks || []) {
+        add(task.assigned_to, task.assigned_to_extra_info, task, "task");
+      }
     }
-    for (const task of tasks) {
-      add(task.assigned_to, task.assigned_to_extra_info, task);
-    }
+
     return [...users.values()].map(person => ({
       ...person,
-      assignedStories: story ? [story] : [],
-      assignedEpics: [],
-      workItems: [...(story ? [story] : []), ...person.assignedTasks]
+      workItems: [...person.assignedStories, ...person.assignedTasks]
     }));
   }
 

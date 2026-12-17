@@ -118,3 +118,8 @@ Environment variables are read directly by the process. The `.env` file is a ref
 ## v0.10.0 frontend presentation note
 
 The frontend's NPC movement and task speech bubbles are client-side presentation. They do not introduce new API routes or mutate Taiga records. Bubble content is derived from the selected User Story's Task assignments and status metadata.
+
+
+## Docker
+
+The repository root provides a multi-stage Docker build. The Go API runs as an unprivileged user in a small Alpine runtime image. In Compose, it is private to the internal network; Nginx serves the frontend and proxies `/api/` to it. See the root `DEPLOYMENT.md`.

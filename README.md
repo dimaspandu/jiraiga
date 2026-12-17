@@ -181,3 +181,34 @@ MIT. See [LICENSE](./LICENSE).
 - NPC speech bubbles periodically appear above the character and show an assigned Task that is not in a Done/Closed/Completed status. The bubble is drawn in world space, so it follows the character as they move.
 - The world, sign-in gate, project selection, HUD, and work panels use an original modern sci-fi fantasy visual system: midnight navy surfaces, electric blue and cyan highlights, luminous borders, and game-style typography.
 - Taiga remains the source of truth. NPC work bubbles are derived from assigned Task data; no activity or work item is fabricated.
+
+
+## Docker deployment (VPS)
+
+The repository includes a multi-stage `Dockerfile`, `docker-compose.yml`, and Nginx reverse-proxy configuration. Nginx serves the built frontend and proxies `/api/*` to the private Go API container. Only the web service publishes a host port.
+
+### Deploy
+
+```sh
+cp .env.example .env
+# Edit .env: set TAIGA_BASE_URL, WEB_PORT and production settings.
+docker compose up -d --build
+docker compose ps
+docker compose logs -f
+```
+
+By default, Jiraiga is available on port `8088`. Put a TLS reverse proxy (for example, Caddy, Traefik, or your VPS ingress) in front of this port for production. When HTTPS is enabled, set:
+
+```dotenv
+COOKIE_SECURE=true
+CORS_ALLOWED_ORIGINS=https://jiraiga.example.com
+```
+
+If TLS terminates at an external proxy, forward the original host and `X-Forwarded-Proto: https`. Do not expose port 8080 publicly; the API is only reachable on the Compose network. Keep `.env` out of version control and back up deployment configuration securely.
+
+### NPC population by context
+
+- Epic context aggregates real assignees from the Epic's User Stories and the Tasks belonging to those Stories.
+- User Story context narrows the NPC roster to assignees on that Story and its Tasks.
+- Task context retains the parent User Story's team.
+- Epic task context is loaded lazily, with at most four Story task requests in flight at once and cached per Epic.
