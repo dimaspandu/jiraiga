@@ -108,12 +108,12 @@ The proxy preserves query parameters, request bodies, upstream status codes, and
 
 ## Authentication and security
 
-1. Sign in to Taiga through the existing identity provider.
-2. Connect Jiraiga using the existing Taiga access token, refresh token, and session ID flow.
-3. The Go API validates and stores Taiga credentials server-side.
-4. The browser uses only the Jiraiga HttpOnly session cookie.
+1. Sign in to Taiga at `https://projects.digitaltelkom.id`.
+2. On Jiraiga's Gate page, follow the connection guide shown automatically. In the logged-in Taiga tab, open Developer Tools → Console and run the script displayed in the guide.
+3. Copy the printed JSON object and paste it into Jiraiga's connection field, then select **Connect to Taiga**.
+4. The Go API validates and stores Taiga credentials server-side. The browser uses only the Jiraiga HttpOnly session cookie.
 
-Never store Taiga tokens or session IDs in local storage, session storage, source files, or URLs. Do not commit `.env` files or private Taiga responses.
+The connection script reads the Taiga `token` and `refresh` local-storage entries plus `window.taiga.sessionId`. If a value is `null`, confirm that the Taiga tab is logged in and run it again. Never share the output in chat, screenshots, source files, or Git repositories; paste it only into your trusted Jiraiga instance. Never store Taiga tokens or session IDs in browser storage, source files, or URLs. Do not commit `.env` files or private Taiga responses.
 
 ## Technology
 

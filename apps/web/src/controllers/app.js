@@ -127,17 +127,48 @@ export class AppController {
   bindConnect() {
     const form = this.root.querySelector("#connect-form");
     const message = this.root.querySelector("#connect-message");
+    const guide = this.root.querySelector("#connect-guide");
+    const closeGuide = () => { if (guide) guide.hidden = true; };
+    this.root.querySelector("#close-connect-guide")?.addEventListener("click", closeGuide);
+    this.root.querySelector("#close-connect-guide-continue")?.addEventListener("click", () => {
+      closeGuide();
+      this.root.querySelector("#connect-payload")?.focus();
+    });
+    this.root.querySelector("#show-connect-guide")?.addEventListener("click", () => { if (guide) guide.hidden = false; });
+    this.root.querySelector("#copy-connect-script")?.addEventListener("click", async event => {
+      const button = event.currentTarget;
+      try {
+        await navigator.clipboard.writeText(this.root.querySelector(".connect-guide__code")?.textContent || "");
+        button.textContent = "Script copied";
+      } catch {
+        button.textContent = "Copy unavailable — select the script manually";
+      }
+    });
     form?.addEventListener("submit", async event => {
       event.preventDefault();
       const button = form.querySelector('[type="submit"]');
+      const payloadField = form.querySelector('[name="payload"]');
       button.disabled = true;
+      message.textContent = "";
+      let credentials;
+      try {
+        credentials = JSON.parse(payloadField.value);
+      } catch {
+        message.textContent = "Invalid JSON. Paste the complete object printed by the Taiga console script.";
+        button.disabled = false;
+        payloadField.focus();
+        return;
+      }
+      const requiredFields = ["access_token", "refresh_token", "session_id"];
+      const missingFields = requiredFields.filter(key => typeof credentials?.[key] !== "string" || !credentials[key].trim());
+      if (missingFields.length) {
+        message.textContent = `Missing or empty field: ${missingFields.join(", ")}. Make sure the Taiga tab is logged in and run the script again.`;
+        button.disabled = false;
+        payloadField.focus();
+        return;
+      }
+      credentials = Object.fromEntries(requiredFields.map(key => [key, credentials[key].trim()]));
       message.textContent = "Connecting to Taiga...";
-      const values = new FormData(form);
-      const credentials = {
-        access_token: String(values.get("access_token")).trim(),
-        refresh_token: String(values.get("refresh_token")).trim(),
-        session_id: String(values.get("session_id")).trim()
-      };
       try {
         const result = await authService.connect(credentials);
         this.user = result.user || await authService.me().then(response => response.user || response);

@@ -1,4 +1,4 @@
-# Jiraiga Web v0.9.0
+# Jiraiga Web v0.10.2
 
 Game-first personal work explorer for a self-hosted Taiga workspace. The frontend uses Vanilla JavaScript ES modules and the existing Canvas 2D engine.
 
@@ -37,6 +37,8 @@ pnpm preview
 ## API configuration and authentication
 
 The API origin is configured in `src/config/api.js`. The Go API must allow the frontend origin and credentialed requests. The browser uses `credentials: "include"` with the Jiraiga HttpOnly session cookie. Taiga access tokens, refresh tokens, and session IDs remain server-side after connection.
+
+On the Gate page, Jiraiga automatically displays a connection guide. Sign in to the configured Taiga instance in another tab, run the guide's script in Developer Tools → Console, copy the printed JSON, and paste it into the connection field. Jiraiga validates `access_token`, `refresh_token`, and `session_id` before calling the existing `/api/v1/auth/connect` endpoint. The guide can be reopened from the Gate page at any time. Treat the JSON as a secret and never share or commit it.
 
 ## Personal work API requests
 
