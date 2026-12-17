@@ -458,7 +458,7 @@ export class AppController {
     const characters = this.buildCharacterRoster();
     const key = JSON.stringify(characters.map(person => [
       person.id,
-      ...(person.workItems || []).map(item => `${item.id}:${item.assigned_to}`)
+      ...(person.workItems || []).map(item => `${item.id}:${item.assigned_to}:${item.status}:${item.status_extra_info?.name || ""}:${item.subject || ""}`)
     ]));
     if (key === this.worldCharacterKey) return;
     this.worldCharacterKey = key;

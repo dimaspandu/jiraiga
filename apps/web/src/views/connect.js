@@ -19,7 +19,7 @@ export function connectView(state = {}) {
           <button class="gate-submit" type="submit"><span>Connect to Taiga</span><span aria-hidden="true">↗</span></button>
           <p id="connect-message" class="gate-message" role="status" aria-live="polite">${escapeHTML(message)}</p>
         </form>
-        <footer class="gate-footer"><span>CONNECTED TO YOUR SELF-HOSTED TAIGA</span><span>JIRAIGA · 0.6</span></footer>
+        <footer class="gate-footer"><span>CONNECTED TO YOUR SELF-HOSTED TAIGA</span><span>JIRAIGA · 0.10</span></footer>
       </section>
       <aside class="gate-art" aria-hidden="true">
         <div class="gate-art__sun"></div><div class="gate-art__mountain gate-art__mountain--back"></div>

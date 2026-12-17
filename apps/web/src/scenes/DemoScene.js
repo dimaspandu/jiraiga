@@ -191,7 +191,6 @@ export class DemoScene extends Scene {
       occupied.add(`${pick.col},${pick.row}`);
       const appearance = palette[index % Math.max(1, palette.length)] || this.characterCatalog.list()[0];
       const sprite = this.characterCatalog.createSprite(appearance.id, { scale: 1 });
-      sprite.setFrame(1);
       const object = this.createObject(character.full_name || character.username || `Adventurer ${index + 1}`, {
         x: pick.col * 16,
         y: pick.row * 16 - 8,
@@ -200,6 +199,15 @@ export class DemoScene extends Scene {
         tag: "npc"
       });
       object.character = character;
+      object.npcState = {
+        sprite,
+        bubbleVisible: false,
+        bubbleTimer: 1.5 + Math.random() * 3,
+        bubblePhase: Math.random() * Math.PI * 2,
+        idleTimer: 1 + Math.random() * 3,
+        bubbleTaskIndex: 0,
+        activeTasks: (character.assignedTasks || []).filter(task => !this._isTaskDone(task))
+      };
       object.draw = ctx => {
         const footX = object.x + object.width / 2;
         const footY = object.y + object.height;
@@ -208,20 +216,115 @@ export class DemoScene extends Scene {
         ctx.beginPath();
         ctx.ellipse(footX, footY - 1, 6, 2.2, 0, 0, Math.PI * 2);
         ctx.fill();
-        sprite.draw(ctx, footX, footY);
+        object.npcState.sprite.draw(ctx, footX, footY);
         ctx.font = "5px sans-serif";
         const label = String(character.full_name || character.username || "Adventurer");
-        const width = Math.min(66, ctx.measureText(label).width + 8);
-        ctx.fillStyle = "rgba(34, 52, 39, .88)";
-        ctx.fillRect(footX - width / 2, object.y - 10, width, 8);
-        ctx.fillStyle = "#fff8e8";
+        const labelWidth = Math.min(66, ctx.measureText(label).width + 8);
+        ctx.fillStyle = "rgba(7, 17, 35, .9)";
+        ctx.fillRect(footX - labelWidth / 2, object.y - 10, labelWidth, 8);
+        ctx.strokeStyle = "rgba(91, 220, 255, .7)";
+        ctx.lineWidth = .6;
+        ctx.strokeRect(footX - labelWidth / 2, object.y - 10, labelWidth, 8);
+        ctx.fillStyle = "#e5faff";
         ctx.textAlign = "center";
-        ctx.fillText(label.slice(0, 18), footX, object.y - 4, width - 4);
+        ctx.fillText(label.slice(0, 18), footX, object.y - 4, labelWidth - 4);
+
+        const state = object.npcState;
+        if (state.bubbleVisible && state.activeTasks.length) {
+          const task = state.activeTasks[state.bubbleTaskIndex % state.activeTasks.length];
+          const subject = String(task.subject || task.name || "Working on an objective");
+          const bubbleText = subject.length > 31 ? `${subject.slice(0, 28)}…` : subject;
+          ctx.font = "6px sans-serif";
+          const bubbleWidth = Math.min(104, Math.max(52, ctx.measureText(bubbleText).width + 14));
+          const bubbleHeight = 17;
+          const bubbleX = footX - bubbleWidth / 2;
+          const bubbleY = object.y - 32 + Math.sin(state.bubblePhase) * 1.2;
+          ctx.fillStyle = "rgba(5, 14, 31, .95)";
+          ctx.strokeStyle = "#54d9ff";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.roundRect(bubbleX, bubbleY, bubbleWidth, bubbleHeight, 3);
+          ctx.fill();
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(footX - 3, bubbleY + bubbleHeight - 1);
+          ctx.lineTo(footX, bubbleY + bubbleHeight + 3);
+          ctx.lineTo(footX + 3, bubbleY + bubbleHeight - 1);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = "#8ceaff";
+          ctx.textAlign = "left";
+          ctx.fillText("NOW WORKING", bubbleX + 5, bubbleY + 6);
+          ctx.fillStyle = "#f1fbff";
+          ctx.fillText(bubbleText, bubbleX + 5, bubbleY + 13, bubbleWidth - 10);
+        }
         ctx.restore();
       };
       object.depth = object.y + object.height;
+      object.addComponent("controller", CharacterController, {
+        speed: 28 + Math.random() * 10,
+        sprite,
+        tilemap: this.tilemap,
+        pathfinder: this.pathfinder
+      });
+      object.addComponent("wander", {
+        update: dt => this._updateNpcWander(object, dt)
+      });
       this.npcObjects.set(String(character.id), object);
     });
+  }
+
+  _isTaskDone(task) {
+    const status = task?.status_extra_info || {};
+    const name = String(status.name || task?.status_name || "").trim().toLowerCase();
+    return status.is_closed === true || ["done", "closed", "complete", "completed", "finished"].includes(name);
+  }
+
+  _updateNpcWander(object, dt) {
+    const state = object.npcState;
+    const controller = object.getComponent("controller");
+    if (!state || !controller) return;
+
+    state.bubblePhase += dt * 2.2;
+    if (state.activeTasks.length) {
+      state.bubbleTimer -= dt;
+      if (state.bubbleTimer <= 0) {
+        state.bubbleVisible = !state.bubbleVisible;
+        if (state.bubbleVisible) state.bubbleTaskIndex = Math.floor(Math.random() * state.activeTasks.length);
+        state.bubbleTimer = state.bubbleVisible ? 3.5 + Math.random() * 3 : 2.5 + Math.random() * 6;
+      }
+    } else {
+      state.bubbleVisible = false;
+    }
+
+    if (controller.path.length) return;
+    state.idleTimer -= dt;
+    if (state.idleTimer > 0) return;
+
+    const current = controller.getTilePosition();
+    const candidates = [];
+    for (let row = 2; row < this.tilemap.height - 2; row++) {
+      for (let col = 2; col < this.tilemap.width - 2; col++) {
+        if (this.tilemap.isBlocked(col, row)) continue;
+        if (Math.abs(col - current.col) + Math.abs(row - current.row) < 3) continue;
+        if (this.player) {
+          const playerTile = this.tilemap.worldToTile(this.player.x + 8, this.player.y + 23);
+          if (Math.abs(col - playerTile.col) + Math.abs(row - playerTile.row) < 2) continue;
+        }
+        let occupied = false;
+        for (const other of this.npcObjects.values()) {
+          if (other === object) continue;
+          const otherTile = this.tilemap.worldToTile(other.x + 8, other.y + 23);
+          if (otherTile.col === col && otherTile.row === row) { occupied = true; break; }
+        }
+        if (!occupied) candidates.push({ col, row });
+      }
+    }
+    if (candidates.length && Math.random() > .22) {
+      const target = candidates[Math.floor(Math.random() * candidates.length)];
+      controller.moveTo(target.col, target.row);
+    }
+    state.idleTimer = 2 + Math.random() * 5;
   }
 
   _interactWithNpc(character) {

@@ -113,3 +113,8 @@ Environment variables are read directly by the process. The `.env` file is a ref
 - `CORS_ALLOWED_ORIGINS`: comma-separated allowed origins
 - `COOKIE_SECURE`: `true` or `false`
 - `SESSION_TTL_HOURS`: session lifetime, default `24`
+
+
+## v0.10.0 frontend presentation note
+
+The frontend's NPC movement and task speech bubbles are client-side presentation. They do not introduce new API routes or mutate Taiga records. Bubble content is derived from the selected User Story's Task assignments and status metadata.

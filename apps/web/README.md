@@ -100,3 +100,12 @@ A local build does not replace an end-to-end check against the configured Taiga 
 ## Security
 
 Never commit `.env` files, access tokens, refresh tokens, session IDs, or private Taiga payloads.
+
+
+## Living NPCs and visual theme (v0.10.0)
+
+- Teammate NPCs use the existing sprite atlas and directional walk animations.
+- Each NPC periodically chooses a reachable tile, walks there, and pauses before deciding whether to move again.
+- A small in-world speech bubble appears intermittently above the NPC and follows its world position. It cycles through assigned Tasks whose Taiga status is not marked closed or Done/Completed.
+- NPC movement is presentation-only. Assignment and task status continue to come from Taiga.
+- The UI theme is an original modern sci-fi fantasy treatment with midnight/navy panels, electric-blue/cyan highlights, subtle neon edges, and compact game HUD typography.

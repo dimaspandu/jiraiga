@@ -173,3 +173,11 @@ Keep Taiga as the source of truth. Prefer server-side filtering and contextual d
 ## License
 
 MIT. See [LICENSE](./LICENSE).
+
+
+## v0.10.0 — Living World and Aether UI
+
+- Assigned teammates now use the existing directional sprite animations and autonomously wander to reachable map tiles, with natural idle pauses.
+- NPC speech bubbles periodically appear above the character and show an assigned Task that is not in a Done/Closed/Completed status. The bubble is drawn in world space, so it follows the character as they move.
+- The world, sign-in gate, project selection, HUD, and work panels use an original modern sci-fi fantasy visual system: midnight navy surfaces, electric blue and cyan highlights, luminous borders, and game-style typography.
+- Taiga remains the source of truth. NPC work bubbles are derived from assigned Task data; no activity or work item is fabricated.
