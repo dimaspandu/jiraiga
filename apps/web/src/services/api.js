@@ -9,7 +9,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function request(path, options = {}) {
+export async function requestWithMeta(path, options = {}) {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     credentials: "include",
     ...options,
@@ -32,5 +32,14 @@ export async function request(path, options = {}) {
     throw new ApiError(message, response.status, payload);
   }
 
-  return payload;
+  return {
+    data: payload,
+    headers: response.headers,
+    status: response.status,
+  };
+}
+
+export async function request(path, options = {}) {
+  const result = await requestWithMeta(path, options);
+  return result.data;
 }

@@ -1,126 +1,171 @@
 # Jiraiga
 
-Jiraiga is a project management experience that integrates with a self-hosted [Taiga](https://taiga.io/) instance and adds an optional 2D RPG-inspired world for visualizing projects, team members, and work progress.
+Jiraiga is a game-first personal work explorer for a self-hosted Taiga workspace. Taiga remains the source of truth; Jiraiga presents the user's assigned work and the people collaborating on the same User Stories inside a retained 2D Canvas world.
 
-The goal is to make project work easier to understand and more engaging without replacing the conventional project management workflows teams rely on.
+## Product principle
 
-## Project Structure
+Jiraiga is not intended to mirror or download an entire Taiga project. The primary question is:
+
+> What tasks are assigned to me, which User Stories do they belong to, and who else is working on those same User Stories?
+
+The World is therefore loaded around the current Taiga user, not around every record in the selected project.
+
+## User flow
 
 ```text
-jiraiga/
-├── apps/
-│   └── web/          # Web application and 2D game experience
-├── docs/             # Project documentation
-├── services/
-│   └── api/          # Go API and Taiga integration
-├── LICENSE
-└── README.md
+Gate / Connect to Taiga
+          |
+          v
+World Selection
+          |
+          v
+2D World
+  |
+  +-- My Tasks       (primary entry point for work data)
+  |     |
+  |     +-- Select a task
+  |            |
+  |            +-- Load its User Story
+  |            +-- Load tasks in that User Story
+  |            +-- Show the other assignees as nearby characters
+  |
+  +-- My Quests      (distinct User Stories derived from My Tasks)
+  +-- Team           (assignees in the active User Story)
+  +-- Epics          (optional, explicitly opened context)
+  +-- Search         (search within My Tasks)
+  +-- Activity       (not yet integrated)
 ```
+
+## Lazy-loading strategy
+
+The selected project is a scope, not an instruction to download all its data.
+
+| User action | Data requested |
+|---|---|
+| Enter World | No work-item collection |
+| Open My Tasks | Tasks filtered by the current Taiga user (`assigned_to`) |
+| Open My Quests | Derived locally from `user_story_extra_info` on My Tasks |
+| Select a Task | Its User Story detail and Tasks filtered by `user_story` |
+| Open Team | Reuses the active User Story's task collection |
+| Open Epics | Epics collection, only on explicit request |
+| Search | Searches the already-loaded My Tasks collection |
+
+The frontend follows Taiga pagination only for the filtered result set. It does not fetch all project Tasks, User Stories, Users, or Memberships as a prerequisite for the personal work view.
+
+### Taiga relationship fields
+
+The integration uses native Taiga fields:
+
+- Current user: `GET /api/v1/auth/me` returns the authenticated Taiga user ID.
+- My Tasks: `GET /api/v1/work/projects/{projectID}/objectives?assigned_to={userID}`.
+- Task → User Story: `user_story` and `user_story_extra_info`.
+- User Story detail: `GET /api/v1/work/quests/{storyID}`.
+- Tasks in one User Story: `GET /api/v1/work/projects/{projectID}/objectives?user_story={storyID}`.
+- Assignee: `assigned_to` and `assigned_to_extra_info`.
+- User Story → Epic: `epics[]`, loaded as relationship metadata; the Epic collection is not needed to render My Tasks.
+
+Taiga query filters are passed through by the Go API proxy. The exact filter behavior should be verified against the configured Taiga deployment. If the deployment does not support `assigned_to` or `user_story` filters on `/api/v1/tasks`, fix the upstream query contract rather than falling back to downloading the entire project.
 
 ## Architecture
 
-Jiraiga is organized into three main parts:
+```text
+jiraiga/
+├── apps/web/       # Vanilla JS ES modules, UI, Canvas 2D engine
+└── services/api/   # Go API, session handling, authenticated Taiga proxy
+```
 
-- **Taiga** is the source of truth for project management data, including projects, milestones, user stories, tasks, users, and task status.
-- **Jiraiga API** provides the application backend, manages Jiraiga sessions, and communicates with the configured Taiga instance.
-- **Jiraiga Web** provides the project management interface and the 2D game experience.
+- **Taiga** owns projects, tasks, User Stories, Epics, assignments, and statuses.
+- **Jiraiga API** stores Taiga credentials server-side and proxies requests using the Jiraiga HttpOnly session cookie.
+- **Jiraiga Web** loads only the personal task collection and the selected User Story context.
+- **Canvas engine** remains the primary world renderer. NPCs are derived from real assignees on tasks in the active User Story; no placeholder people are generated.
 
-The game experience is an additional way to visualize work. It does not replace the standard project management interface.
-
-## Taiga-to-Jiraiga Mapping
-
-| Taiga | Jiraiga concept |
+| Taiga | Jiraiga |
 |---|---|
 | Project | World |
-| Milestone / Sprint | Chapter / Expedition |
 | User Story | Quest |
 | Task | Objective |
-| User | Character |
-| Task status | Quest state |
-| Assigned to | Character assignment |
-| Task history | Activity log |
+| Assignee | Character |
+| Epic | Region / Chapter |
+| Milestone | Expedition |
 
-These concepts describe the intended product experience. The degree of synchronization depends on the implementation of each feature.
+## API routes used by the personal work flow
+
+| Method | Jiraiga route | Purpose |
+|---|---|---|
+| GET | `/api/v1/auth/me` | Current Taiga user identity |
+| GET | `/api/v1/work/projects/{id}/objectives?assigned_to={userID}` | Current user's Tasks |
+| GET | `/api/v1/work/quests/{storyID}` | One User Story detail |
+| GET | `/api/v1/work/projects/{id}/objectives?user_story={storyID}` | Teammates' Tasks in the same User Story |
+| GET | `/api/v1/work/projects/{id}/epics` | Optional Epic exploration |
+| PATCH | `/api/v1/work/objectives/{taskID}` | Update Task status |
+| PATCH | `/api/v1/work/quests/{storyID}` | Update User Story status |
+
+The proxy preserves query parameters, request bodies, upstream status codes, and pagination headers. It does not reshape Taiga payloads.
+
+## Authentication and security
+
+1. Sign in to Taiga through the existing identity provider.
+2. Connect Jiraiga using the existing Taiga access token, refresh token, and session ID flow.
+3. The Go API validates and stores Taiga credentials server-side.
+4. The browser uses only the Jiraiga HttpOnly session cookie.
+
+Never store Taiga tokens or session IDs in local storage, session storage, source files, or URLs. Do not commit `.env` files or private Taiga responses.
 
 ## Technology
 
-The current implementation uses:
+- Frontend: Vanilla JavaScript, ES modules, HTML, CSS, native browser APIs
+- Rendering: Existing Canvas 2D game engine
+- Backend: Go standard library (`net/http`)
+- Integration: Self-hosted Taiga REST API
+- Package manager: pnpm
 
-- **Frontend:** Vanilla JavaScript with ES modules, HTML, and CSS
-- **Frontend development server:** Vite
-- **Backend:** Go using the standard library where practical
-- **Project management integration:** Taiga REST API
-- **Game rendering:** Canvas 2D
+## Local development
 
-The project aims to keep the architecture lightweight and avoid unnecessary runtime dependencies.
+Start the API:
 
-## Development
-
-### Requirements
-
-- Go version compatible with the `go.mod` in `services/api`
-- Node.js version compatible with the `package.json` in `apps/web`
-- A reachable self-hosted Taiga instance and an account with appropriate access
-
-### Run the API
-
-```bash
+```sh
 cd services/api
 go run ./cmd/server
 ```
 
-Use the configuration documented in `services/api` and its environment example, if present. Do not commit real access tokens, refresh tokens, session IDs, passwords, or other credentials.
+Start the frontend in another terminal:
 
-### Run the web application
-
-```bash
+```sh
 cd apps/web
-npm install
-npm run dev
+pnpm install --frozen-lockfile
+pnpm dev
 ```
 
-Vite prints the local development URL after startup.
+Build and preview:
 
-If the API is not running at its default address, configure the frontend API base URL using the environment variable supported by `apps/web` (currently `VITE_API_BASE_URL`).
+```sh
+pnpm build
+pnpm preview
+```
 
-The API must allow the web application's local origin through its CORS configuration. Credentialed requests must be allowed because Jiraiga uses an HttpOnly session cookie.
+Run backend checks:
 
-## Authentication and Credentials
+```sh
+cd services/api
+go test ./...
+go vet ./...
+```
 
-Jiraiga currently connects to an already authenticated Taiga session. The user supplies the required Taiga session credentials through the Jiraiga connection flow.
+## Current scope and limitations
 
-- Keep Taiga access tokens, refresh tokens, and session identifiers on the server.
-- Do not put credentials in frontend source code, URLs, local storage, or committed configuration files.
-- Do not paste live credentials into issues, pull requests, logs, or chat messages.
-- Use environment-specific configuration and rotate any credential that may have been exposed.
+- Gate, World Selection, and the 2D World are implemented.
+- My Tasks is the primary work-data entry point and is scoped to the current Taiga user.
+- Selecting a Task loads its parent User Story and sibling Tasks only.
+- Team/NPC representation is derived from actual assignees in the active User Story.
+- Epic exploration is optional and lazy-loaded.
+- Search is intentionally scoped to the user's loaded Tasks.
+- Activity feed integration remains pending confirmation of a supported endpoint.
+- Server-side filtering depends on Taiga supporting `assigned_to` and `user_story` query filters on its Tasks collection. Validate this against the target instance before treating the workflow as production-ready.
 
-The exact connection payload and supported authentication behavior are defined by the API implementation.
+## Engineering principles
 
-## Current Development Status
-
-Jiraiga is under active development. The current focus is establishing a reliable connection to self-hosted Taiga, retrieving project data, and building the application workflows around that data.
-
-Planned areas include:
-
-- Project and sprint browsing
-- User story and task management
-- Assignment, status, and deadline workflows
-- Activity history and work session tracking
-- Synchronization between project data and the 2D world
-
-Features listed as planned should not be considered complete until implemented and tested.
-
-## Contributing
-
-Contributions, bug reports, and suggestions are welcome. For substantial changes, open an issue first to discuss the proposed approach.
-
-When submitting changes:
-
-1. Keep changes focused and explain their purpose.
-2. Avoid introducing dependencies without a clear need.
-3. Never include credentials or private instance data.
-4. Update documentation when behavior or configuration changes.
+Keep Taiga as the source of truth. Prefer server-side filtering and contextual detail requests over downloading project-wide collections. Preserve the existing authentication flow and Canvas engine. Avoid unnecessary dependencies, mock data, and abstractions. Update this document whenever the data-loading strategy or API contract changes.
 
 ## License
 
-Jiraiga is licensed under the MIT License. See [LICENSE](./LICENSE).
+MIT. See [LICENSE](./LICENSE).

@@ -1,4 +1,4 @@
-# Jiraiga Services API v0.4.0
+# Jiraiga Services API v0.5.2
 
 Go standard-library API service that keeps Taiga credentials on the server and proxies Taiga API requests for the Jiraiga frontend.
 
@@ -51,9 +51,43 @@ Response contains a safe user summary only; it never returns any Taiga credentia
 | DELETE | `/api/v1/auth` | Disconnect and clear session |
 | GET | `/api/v1/taiga/status` | Check Taiga connection |
 | GET | `/api/v1/taiga/projects` | List projects |
-| ANY | `/api/v1/taiga/*` | Proxy a Taiga API path |
+| ANY | `/api/v1/taiga/*` | Backward-compatible proxy for any Taiga API path |
+| GET/POST | `/api/v1/work/projects/{projectID}/{resource}` | Project-scoped work collections |
+| GET/PUT/PATCH/DELETE | `/api/v1/work/{resource}/{id}` | Work item detail and mutations |
 
-The proxy forwards `Authorization: Bearer <access token>` and `x-session-id`. It preserves query strings and request bodies. The browser cannot choose the upstream host.
+The proxy forwards `Authorization: Bearer <access token>` and `x-session-id`. It preserves query strings and request bodies. The browser cannot choose the upstream host. Upstream response status codes and selected useful headers (including pagination count, ETag, and Last-Modified) are preserved.
+
+## Jiraiga work API
+
+The `/api/v1/work/*` routes provide stable frontend vocabulary while mapping to Taiga's native REST resources. They do not reshape request or response JSON, so Taiga remains the source of truth and the frontend can use the native fields.
+
+Project-scoped collection routes automatically add the `project` query parameter when it is not already supplied:
+
+| Jiraiga route | Taiga resource |
+|---|---|
+| `/api/v1/work/projects/{id}/epics` | `/api/v1/epics?project={id}` |
+| `/api/v1/work/projects/{id}/quests` | `/api/v1/userstories?project={id}` |
+| `/api/v1/work/projects/{id}/user-stories` | `/api/v1/userstories?project={id}` |
+| `/api/v1/work/projects/{id}/objectives` | `/api/v1/tasks?project={id}` |
+| `/api/v1/work/projects/{id}/tasks` | `/api/v1/tasks?project={id}` |
+| `/api/v1/work/projects/{id}/members` | `/api/v1/memberships?project={id}` |
+| `/api/v1/work/projects/{id}/users` | `/api/v1/users?project={id}` |
+| `/api/v1/work/projects/{id}/milestones` | `/api/v1/milestones?project={id}` |
+| `/api/v1/work/projects/{id}/quest-statuses` | `/api/v1/userstory-statuses?project={id}` |
+| `/api/v1/work/projects/{id}/objective-statuses` | `/api/v1/task-statuses?project={id}` |
+
+Detail routes use `/api/v1/work/{resource}/{id}`. The detail-route parser expects the resource and ID as the final two path segments. , where `quests` and `user-stories` map to `userstories`, and `objectives` maps to `tasks`. Supported resource names also include `epics`, `members`, `users`, `milestones`, `quest-statuses`, `objective-statuses`, `priorities`, and `severities`.
+
+All collection query parameters are forwarded to Taiga unchanged. This is used by the personal-work flow:
+
+```text
+GET /api/v1/work/projects/{id}/objectives?assigned_to={userID}
+GET /api/v1/work/projects/{id}/objectives?user_story={storyID}
+```
+
+The first request scopes the Task list to the authenticated Taiga user. The second scopes the team view to Tasks in one selected User Story. The API proxy does not download, aggregate, or filter the full project collection itself; Taiga performs the filtering. Confirm that the target Taiga deployment supports these native Task filters.
+
+All collection and detail routes pass through the HTTP method and JSON body. For example, use `POST` on a project-scoped collection to create an item, and `PATCH` or `PUT` on its detail route to update it. Use `DELETE` on a detail route to delete it. The API validates path identifiers and does not accept arbitrary upstream hosts. The generic `/api/v1/taiga/*` proxy remains available for Taiga resources not yet represented by the Jiraiga work vocabulary.
 
 ## Token refresh
 

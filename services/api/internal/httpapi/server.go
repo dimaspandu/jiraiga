@@ -54,6 +54,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("DELETE /api/v1/auth", s.disconnect)
 	s.mux.HandleFunc("GET /api/v1/taiga/status", s.status)
 	s.mux.HandleFunc("GET /api/v1/taiga/projects", s.proxyProjects)
+	s.mux.HandleFunc("/api/v1/work/", s.workProxy)
 	s.mux.HandleFunc("/api/v1/taiga/", s.proxy)
 }
 
@@ -287,7 +288,7 @@ func (s *Server) cors(next http.Handler) http.Handler {
 }
 
 func copyResponseHeaders(w http.ResponseWriter, headers http.Header) {
-	for _, key := range []string{"Content-Type", "Content-Disposition", "Cache-Control"} {
+	for _, key := range []string{"Content-Type", "Content-Disposition", "Cache-Control", "ETag", "Last-Modified", "Location", "X-Pagination-Count", "X-Pagination-Page", "X-Pagination-Limit"} {
 		if value := headers.Get(key); value != "" {
 			w.Header().Set(key, value)
 		}

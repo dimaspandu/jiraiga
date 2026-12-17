@@ -18,6 +18,10 @@ export class DemoScene extends Scene {
     this.playerController = null;
     this.assetsReady = false;
     this.characterCatalog = null;
+    this.npcObjects = new Map();
+    this.pendingNpc = null;
+    this.nearbyNpcId = null;
+    this.workCharacters = [];
 
   }
 
@@ -161,9 +165,126 @@ export class DemoScene extends Scene {
     );
   }
 
+  setWorkContext(characters = []) {
+    this.workCharacters = Array.isArray(characters) ? characters : [];
+    for (const object of this.npcObjects.values()) this.removeObject(object);
+    this.npcObjects.clear();
+    this.pendingNpc = null;
+    this.nearbyNpcId = null;
+
+    const occupied = new Set();
+    const palette = this.characterCatalog.list().filter(character => character.id !== "engineer-green");
+    const candidates = [];
+    for (let row = 2; row < this.tilemap.height - 2; row++) {
+      for (let col = 2; col < this.tilemap.width - 2; col++) {
+        if (!this.tilemap.isBlocked(col, row) && !(col >= 12 && col <= 14 && row >= 14 && row <= 16)) {
+          candidates.push({ col, row });
+        }
+      }
+    }
+
+    this.workCharacters.forEach((character, index) => {
+      if (!candidates.length) return;
+      const available = candidates.filter(point => !occupied.has(`${point.col},${point.row}`));
+      if (!available.length) return;
+      const pick = available[Math.floor(Math.random() * available.length)];
+      occupied.add(`${pick.col},${pick.row}`);
+      const appearance = palette[index % Math.max(1, palette.length)] || this.characterCatalog.list()[0];
+      const sprite = this.characterCatalog.createSprite(appearance.id, { scale: 1 });
+      sprite.setFrame(1);
+      const object = this.createObject(character.full_name || character.username || `Adventurer ${index + 1}`, {
+        x: pick.col * 16,
+        y: pick.row * 16 - 8,
+        width: 16,
+        height: 24,
+        tag: "npc"
+      });
+      object.character = character;
+      object.draw = ctx => {
+        const footX = object.x + object.width / 2;
+        const footY = object.y + object.height;
+        ctx.save();
+        ctx.fillStyle = "rgba(20, 28, 20, 0.25)";
+        ctx.beginPath();
+        ctx.ellipse(footX, footY - 1, 6, 2.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        sprite.draw(ctx, footX, footY);
+        ctx.font = "5px sans-serif";
+        const label = String(character.full_name || character.username || "Adventurer");
+        const width = Math.min(66, ctx.measureText(label).width + 8);
+        ctx.fillStyle = "rgba(34, 52, 39, .88)";
+        ctx.fillRect(footX - width / 2, object.y - 10, width, 8);
+        ctx.fillStyle = "#fff8e8";
+        ctx.textAlign = "center";
+        ctx.fillText(label.slice(0, 18), footX, object.y - 4, width - 4);
+        ctx.restore();
+      };
+      object.depth = object.y + object.height;
+      this.npcObjects.set(String(character.id), object);
+    });
+  }
+
+  _interactWithNpc(character) {
+    if (!character) return;
+    this.nearbyNpcId = String(character.id);
+    this.pendingNpc = null;
+    this.game.emit("npc:interact", { character });
+  }
+
+  _checkNearbyNpc() {
+    const px = this.player.x + this.player.width / 2;
+    const py = this.player.y + this.player.height;
+    let nearest = null;
+    let nearestDistance = Infinity;
+    for (const object of this.npcObjects.values()) {
+      const nx = object.x + object.width / 2;
+      const ny = object.y + object.height;
+      const distance = Math.hypot(px - nx, py - ny);
+      if (distance < nearestDistance) {
+        nearest = object;
+        nearestDistance = distance;
+      }
+    }
+    if (nearest && nearestDistance <= 25) {
+      if (this.nearbyNpcId !== String(nearest.character.id)) this._interactWithNpc(nearest.character);
+      return;
+    }
+    if (nearestDistance > 38) this.nearbyNpcId = null;
+  }
+
+  _handleNpcClick(world) {
+    const clicked = [...this.npcObjects.values()].find(npc =>
+      world.x >= npc.x - 4 && world.x <= npc.x + npc.width + 4 &&
+      world.y >= npc.y - 8 && world.y <= npc.y + npc.height
+    );
+    if (!clicked) return false;
+    const playerX = this.player.x + this.player.width / 2;
+    const playerY = this.player.y + this.player.height;
+    const npcX = clicked.x + clicked.width / 2;
+    const npcY = clicked.y + clicked.height;
+    const distance = Math.hypot(playerX - npcX, playerY - npcY);
+    if (distance <= 25) {
+      this._interactWithNpc(clicked.character);
+      return true;
+    }
+    const target = this.tilemap.worldToTile(npcX, npcY);
+    const adjacent = [
+      { col: target.col, row: target.row + 1 },
+      { col: target.col - 1, row: target.row },
+      { col: target.col + 1, row: target.row },
+      { col: target.col, row: target.row - 1 }
+    ].find(point => this.tilemap.isInside(point.col, point.row) && !this.tilemap.isBlocked(point.col, point.row));
+    if (adjacent) {
+      this.pendingNpc = clicked.character;
+      this.playerController.moveTo(adjacent.col, adjacent.row);
+    }
+    return true;
+  }
+
   update(dt) {
     super.update(dt);
     this._handleInput();
+    this._checkNearbyNpc();
     this.game.input.endFrame();
   }
 
@@ -173,6 +294,7 @@ export class DemoScene extends Scene {
     if (!controller) return;
     if (input.wasPressed()) {
       const world = this.camera.screenToWorld(input.pointer.x, input.pointer.y);
+      if (this._handleNpcClick(world)) return;
       const tile = this.tilemap.worldToTile(world.x, world.y);
       if (this.tilemap.isInside(tile.col, tile.row) && !this.tilemap.isBlocked(tile.col, tile.row)) controller.moveTo(tile.col, tile.row);
     }
