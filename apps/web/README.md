@@ -10,7 +10,7 @@ Jiraiga starts from the current user's work, not from the full project backlog:
 2. Select a Task to load its parent User Story.
 3. Load only Tasks belonging to that User Story.
 4. Build the nearby character roster from the actual assignees on those sibling Tasks.
-5. Open **Epics** only when Epic context is explicitly needed.
+5. Open **Epics** only when Epic context is explicitly needed. Selecting one Epic loads its User Stories with Taiga's `epic={epicID}` server-side filter.
 
 **My Quests** is derived from the User Story metadata attached to the user's Tasks. Search is scoped to the loaded personal task list.
 
@@ -47,6 +47,7 @@ The API origin is configured in `src/config/api.js`. The Go API must allow the f
 | `GET /api/v1/work/quests/{storyID}` | Load one parent User Story |
 | `GET /api/v1/work/projects/{id}/objectives?user_story={storyID}` | Load the team Tasks for one User Story |
 | `GET /api/v1/work/projects/{id}/epics` | Optional Epic panel |
+| `GET /api/v1/work/projects/{id}/quests?epic={epicID}` | Only User Stories linked to the selected Epic |
 
 The backend work proxy preserves query strings, so Taiga's `assigned_to` and `user_story` filters are passed through without introducing a new API contract.
 
@@ -58,6 +59,7 @@ The backend work proxy preserves query strings, so Taiga's `assigned_to` and `us
 - Selecting a Task fetches its User Story detail and the Tasks filtered by `user_story`.
 - The selected User Story context is cached for navigation and Team/NPC display.
 - Epics are fetched only when the Epics panel is opened.
+- Selecting an Epic fetches only its related User Stories with Taiga's native `epic` query filter; no full-project User Story fetch occurs.
 - Search works against the already-loaded My Tasks collection.
 - Switching Worlds clears World-scoped work data and caches.
 

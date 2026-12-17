@@ -54,6 +54,8 @@ function jsonRequest(method, body) {
 export const workService = {
   epics: projectId => projectCollection(projectId, "epics"),
   stories: (projectId, query) => projectCollection(projectId, "quests", query),
+  // Taiga supports filtering User Stories by one Epic ID.
+  epicStories: (projectId, epicId) => projectCollection(projectId, "quests", { epic: epicId }),
   tasks: (projectId, query) => projectCollection(projectId, "objectives", query),
   // Fetch only the current user's Tasks; pagination applies to this filtered result.
   myTasks: (projectId, userId) => projectCollection(projectId, "objectives", { assigned_to: userId, page_size: 100 }),

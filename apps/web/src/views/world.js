@@ -13,17 +13,6 @@ function statusName(item) {
   return item?.status_extra_info?.name || item?.status_name || (typeof item?.status === "string" ? item.status : "Unknown status");
 }
 
-function belongsToEpic(story, epic) {
-  if (!epic) return true;
-  const epicId = String(epic.id);
-  return [
-    story?.epic,
-    story?.epic_id,
-    story?.epic_extra_info?.id,
-    ...(Array.isArray(story?.epics) ? story.epics : [])
-  ].some(value => value !== null && value !== undefined && String(typeof value === "object" ? value.id : value) === epicId);
-}
-
 function belongsToStory(task, story) {
   if (!story) return true;
   const storyId = String(story.id);
@@ -31,8 +20,8 @@ function belongsToStory(task, story) {
     .some(value => value !== null && value !== undefined && String(typeof value === "object" ? value.id : value) === storyId);
 }
 
-function renderItems(items, kind, activeId) {
-  if (!items.length) return `<div class="panel-empty">No ${kind} found for this world.</div>`;
+function renderItems(items, kind, activeId, emptyMessage = `No ${kind} found for this world.`) {
+  if (!items.length) return `<div class="panel-empty">${escapeHTML(emptyMessage)}</div>`;
   return items.map(item => `<button class="data-row ${String(item.id) === String(activeId) ? "is-active" : ""}" type="button" data-select-kind="${kind}" data-select-id="${escapeHTML(item.id)}">
     <span class="data-row__marker">${kind === "epics" ? "◈" : kind === "stories" ? "▤" : "•"}</span>
     <span class="data-row__main"><strong>${escapeHTML(itemName(item))}</strong><small>${escapeHTML(statusName(item))}</small></span>
@@ -101,7 +90,15 @@ export function worldView({ project, panel = "", data = {}, selected = {}, query
   if (panel === "epics") panelContent = `<div class="panel-kicker">OPTIONAL WORLD CONTEXT</div><h2>Explore Epics</h2><p class="panel-description">Epics are loaded only when you open this panel. Your personal task list does not depend on them.</p>${renderItems(data.epics || [], "epics", selected.epic?.id)}`;
   if (panel === "stories") {
     const scopedStories = data.stories || [];
-    panelContent = `<div class="panel-kicker">MY QUESTS</div><h2>User Stories I work on</h2><p class="panel-description">Stories are derived from your assigned Tasks. No project-wide User Story collection is downloaded.</p>${renderItems(scopedStories, "stories", selected.story?.id)}`;
+    const inEpic = Boolean(selected.epic);
+    const heading = inEpic ? `Stories in ${itemName(selected.epic)}` : "User Stories I work on";
+    const description = inEpic
+      ? "Only User Stories linked to this Epic are requested from Taiga."
+      : "Stories are derived from your assigned Tasks. No project-wide User Story collection is downloaded.";
+    const emptyMessage = inEpic
+      ? "This Epic has no linked User Stories, or Taiga returned no matching records."
+      : "No User Stories found in your assigned Tasks yet.";
+    panelContent = `<div class="panel-kicker">${inEpic ? "EPIC CONTENTS" : "MY QUESTS"}</div><h2>${escapeHTML(heading)}</h2><p class="panel-description">${escapeHTML(description)}</p>${renderItems(scopedStories, "stories", selected.story?.id, emptyMessage)}`;
   }
   if (panel === "search") panelContent = `<div class="panel-kicker">PERSONAL WORK INDEX</div><h2>Find my tasks</h2><p class="panel-description">Search only within Tasks assigned to your Taiga account.</p><label class="panel-search"><span>⌕</span><input id="world-data-search" type="search" value="${escapeHTML(query)}" placeholder="Search my tasks or User Stories..." /></label><div id="search-results" class="data-list"></div>`;
   if (panel === "characters") panelContent = `<div class="panel-kicker">QUEST PARTY</div><h2>Team on this Quest</h2><p class="panel-description">Choose one of your Tasks first. Jiraiga will then show the other assignees working on the same User Story.</p>${selected.story ? renderItems(data.characters || [], "characters", selected.character?.id) : `<div class="panel-empty">Select one of your Tasks to discover its teammates.</div>`}`;

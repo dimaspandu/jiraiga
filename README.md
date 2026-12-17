@@ -30,6 +30,7 @@ World Selection
   |            +-- Show the other assignees as nearby characters
   |
   +-- My Quests      (distinct User Stories derived from My Tasks)
+  +-- Select Epic    (fetch only User Stories filtered by that Epic ID)
   +-- Team           (assignees in the active User Story)
   +-- Epics          (optional, explicitly opened context)
   +-- Search         (search within My Tasks)
@@ -48,6 +49,7 @@ The selected project is a scope, not an instruction to download all its data.
 | Select a Task | Its User Story detail and Tasks filtered by `user_story` |
 | Open Team | Reuses the active User Story's task collection |
 | Open Epics | Epics collection, only on explicit request |
+| Select an Epic | User Stories filtered by `epic={epicID}`; never the full project backlog |
 | Search | Searches the already-loaded My Tasks collection |
 
 The frontend follows Taiga pagination only for the filtered result set. It does not fetch all project Tasks, User Stories, Users, or Memberships as a prerequisite for the personal work view.
@@ -62,7 +64,8 @@ The integration uses native Taiga fields:
 - User Story detail: `GET /api/v1/work/quests/{storyID}`.
 - Tasks in one User Story: `GET /api/v1/work/projects/{projectID}/objectives?user_story={storyID}`.
 - Assignee: `assigned_to` and `assigned_to_extra_info`.
-- User Story → Epic: `epics[]`, loaded as relationship metadata; the Epic collection is not needed to render My Tasks.
+- User Story → Epic: `epics[]`, loaded as relationship metadata when available.
+- Epic → related User Stories: `GET /api/v1/userstories?project={projectID}&epic={epicID}`. Taiga performs the Epic filter server-side; Jiraiga paginates only the filtered result set.
 
 Taiga query filters are passed through by the Go API proxy. The exact filter behavior should be verified against the configured Taiga deployment. If the deployment does not support `assigned_to` or `user_story` filters on `/api/v1/tasks`, fix the upstream query contract rather than falling back to downloading the entire project.
 
@@ -97,6 +100,7 @@ jiraiga/
 | GET | `/api/v1/work/quests/{storyID}` | One User Story detail |
 | GET | `/api/v1/work/projects/{id}/objectives?user_story={storyID}` | Teammates' Tasks in the same User Story |
 | GET | `/api/v1/work/projects/{id}/epics` | Optional Epic exploration |
+| GET | `/api/v1/work/projects/{id}/quests?epic={epicID}` | User Stories linked to one selected Epic |
 | PATCH | `/api/v1/work/objectives/{taskID}` | Update Task status |
 | PATCH | `/api/v1/work/quests/{storyID}` | Update User Story status |
 
@@ -157,7 +161,7 @@ go vet ./...
 - My Tasks is the primary work-data entry point and is scoped to the current Taiga user.
 - Selecting a Task loads its parent User Story and sibling Tasks only.
 - Team/NPC representation is derived from actual assignees in the active User Story.
-- Epic exploration is optional and lazy-loaded.
+- Epic exploration is optional and lazy-loaded. Selecting an Epic requests only its related User Stories through Taiga's native `epic` filter.
 - Search is intentionally scoped to the user's loaded Tasks.
 - Activity feed integration remains pending confirmation of a supported endpoint.
 - Server-side filtering depends on Taiga supporting `assigned_to` and `user_story` query filters on its Tasks collection. Validate this against the target instance before treating the workflow as production-ready.
