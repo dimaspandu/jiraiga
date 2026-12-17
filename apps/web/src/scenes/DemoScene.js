@@ -8,8 +8,8 @@ import { CharacterController } from "../game/components/CharacterController.js";
 import { CharacterCatalog } from "../game/characters/CharacterCatalog.js";
 
 export class DemoScene extends Scene {
-  constructor() {
-    super("Greenhill Outskirts", { background: "#17251f" });
+  constructor(worldName = "Project World") {
+    super(worldName, { background: "#17251f" });
     this.camera = new Camera2D({ zoom: 2.5 });
     this.tilemap = new TileMap({ width: 34, height: 24, tileWidth: 16, tileHeight: 16 });
     this.tilemapRenderer = null;
@@ -18,8 +18,7 @@ export class DemoScene extends Scene {
     this.playerController = null;
     this.assetsReady = false;
     this.characterCatalog = null;
-    this.characterIndex = 0;
-    this.characterIds = [];
+
   }
 
   async init() {
@@ -30,7 +29,6 @@ export class DemoScene extends Scene {
       ["guild-house", "/assets/guild-house.png"]
     ]);
     this.characterCatalog = await CharacterCatalog.load(assets);
-    this.characterIds = this.characterCatalog.list().map(character => character.id);
     this._createWorld();
     this._createProps();
     this._createPlayer();
@@ -110,7 +108,7 @@ export class DemoScene extends Scene {
   
   _createPlayer() {
     const sprite = this.characterCatalog.createSprite(
-      this.characterIds[this.characterIndex],
+      "engineer-green",
       { scale: 1 }
     );
 
@@ -173,7 +171,6 @@ export class DemoScene extends Scene {
     const input = this.game.input;
     const controller = this.playerController;
     if (!controller) return;
-    if (input.wasKeyPressed("KeyC")) this._cycleCharacter();
     if (input.wasPressed()) {
       const world = this.camera.screenToWorld(input.pointer.x, input.pointer.y);
       const tile = this.tilemap.worldToTile(world.x, world.y);
@@ -189,27 +186,6 @@ export class DemoScene extends Scene {
     if (dx || dy) controller.moveTo(current.col + dx, current.row + dy);
   }
   
-  _cycleCharacter() {
-    if (!this.characterCatalog || !this.playerController) {
-      return;
-    }
-
-    this.characterIndex =
-      (this.characterIndex + 1) % this.characterIds.length;
-
-    const id = this.characterIds[this.characterIndex];
-
-    const nextSprite = this.characterCatalog.createSprite(id, {
-      scale: 1
-    });
-
-    nextSprite.setFrame(this.playerController.sprite.frame);
-
-    this.playerController.sprite = nextSprite;
-    this.playerController.animator.setFrame(nextSprite.frame);
-    this.playerController.currentCharacter =
-      this.characterCatalog.get(id);
-  }
 
   resetCamera() { this.camera.reset(this.player); }
 }

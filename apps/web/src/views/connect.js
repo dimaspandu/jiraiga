@@ -1,32 +1,32 @@
 import { escapeHTML } from "../utils/dom.js";
 
 export function connectView(state = {}) {
-  const connected = Boolean(state.connected);
-  const user = state.user || {};
-  const displayName = user.full_name_display || user.full_name || user.username || "Taiga user";
+  const message = state.message || "";
   return `
-    <div class="page-heading">
-      <div><div class="eyebrow">ACCOUNT & INTEGRATION</div><h1>Connect to Taiga</h1>
-      <p>Hubungkan Jiraiga dengan instance Taiga self-hosted milik tim.</p></div>
-      <span class="status-pill ${connected ? "is-online" : "is-offline"}"><i></i>${connected ? "Connected" : "Not connected"}</span>
-    </div>
-    <div class="connect-grid">
-      <article class="panel connect-panel">
-        <div class="panel-heading"><div><h2>Connection credentials</h2><p>Token disimpan di backend Jiraiga, bukan di browser.</p></div><span class="step-number">01</span></div>
-        <form id="connect-form" class="form-stack">
-          <label>Taiga access token<input name="access_token" type="password" autocomplete="off" placeholder="Paste access token" required /></label>
-          <label>Taiga refresh token<input name="refresh_token" type="password" autocomplete="off" placeholder="Paste refresh token" required /></label>
-          <label>Taiga session ID<input name="session_id" type="password" autocomplete="off" placeholder="Paste x-session-id" required /></label>
-          <p class="form-hint">Ambil ketiga nilai dari sesi Taiga yang sudah login. Jangan membagikan nilainya kepada siapa pun.</p>
-          <div class="form-actions"><button class="button button-primary" type="submit">Connect account <span>→</span></button><button class="button button-quiet" type="button" id="check-connection">Check status</button></div>
-          <div id="connect-message" class="inline-message" role="status">${state.message ? escapeHTML(state.message) : ""}</div>
+    <main class="gate-screen">
+      <section class="gate-card" aria-labelledby="gate-title">
+        <div class="gate-brand"><span class="gate-brand__crest">J</span><span>JIRAIGA<small>THE WORLD OF WORK</small></span></div>
+        <div class="gate-intro">
+          <span class="eyebrow">A NEW ADVENTURE AWAITS</span>
+          <h1 id="gate-title">Your work,<br><em>reimagined.</em></h1>
+          <p>Connect your Taiga account and step into your team's world.</p>
+        </div>
+        <form id="connect-form" class="gate-form">
+          <label>Access token<input name="access_token" type="password" autocomplete="off" placeholder="Taiga access token" required /></label>
+          <label>Refresh token<input name="refresh_token" type="password" autocomplete="off" placeholder="Taiga refresh token" required /></label>
+          <label>Session ID<input name="session_id" type="password" autocomplete="off" placeholder="Taiga x-session-id" required /></label>
+          <p class="form-note">Credentials are sent directly to Jiraiga API and stored server-side. They are never saved in browser storage.</p>
+          <button class="gate-submit" type="submit"><span>Connect to Taiga</span><span aria-hidden="true">↗</span></button>
+          <p id="connect-message" class="gate-message" role="status" aria-live="polite">${escapeHTML(message)}</p>
         </form>
-      </article>
-      <aside class="panel connection-info">
-        <div class="info-symbol">⇄</div><h2>Secure connection</h2>
-        <p>Jiraiga menggunakan backend sebagai perantara komunikasi dengan Taiga.</p>
-        <ul><li>Token tidak dikembalikan ke frontend.</li><li>Session Jiraiga menggunakan cookie HttpOnly.</li><li>Request Taiga diteruskan melalui Go API.</li></ul>
-        ${connected ? `<div class="connected-user"><span class="avatar">${escapeHTML((displayName[0] || "T").toUpperCase())}</span><div><strong>${escapeHTML(displayName)}</strong><small>Taiga account verified</small></div></div><button id="disconnect" class="button button-danger button-block" type="button">Disconnect Taiga</button>` : ""}
+        <footer class="gate-footer"><span>CONNECTED TO YOUR SELF-HOSTED TAIGA</span><span>JIRAIGA · 0.6</span></footer>
+      </section>
+      <aside class="gate-art" aria-hidden="true">
+        <div class="gate-art__sun"></div><div class="gate-art__mountain gate-art__mountain--back"></div>
+        <div class="gate-art__mountain gate-art__mountain--front"></div>
+        <div class="gate-art__path"></div>
+        <div class="gate-art__caption"><span>01 / THE GATE</span><strong>Beyond the ordinary.</strong><small>One world. One team. Shared quests.</small></div>
+        <span class="gate-art__spark gate-art__spark--one">✦</span><span class="gate-art__spark gate-art__spark--two">✧</span>
       </aside>
-    </div>`;
+    </main>`;
 }

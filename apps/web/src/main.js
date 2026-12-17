@@ -1,4 +1,3 @@
-import "./styles.css";
 import { AppController } from "./controllers/app.js";
 
 const root = document.querySelector("#app");
