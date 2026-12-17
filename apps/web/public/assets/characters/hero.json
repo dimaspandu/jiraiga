@@ -1,0 +1,23 @@
+{
+  "id": "hero",
+  "image": "/assets/hero.png",
+  "frameWidth": 16,
+  "frameHeight": 24,
+  "columns": 3,
+  "rows": 4,
+  "directions": {
+    "down": { "row": 0, "frames": [0, 1, 2], "idleFrame": 1 },
+    "left": { "row": 1, "frames": [3, 4, 5], "idleFrame": 4 },
+    "right": { "row": 2, "frames": [6, 7, 8], "idleFrame": 7 },
+    "up": { "row": 3, "frames": [9, 10, 11], "idleFrame": 10 }
+  },
+  "animations": {
+    "walk-down": { "frames": [0, 1, 2], "frameDuration": 0.14, "loop": true },
+    "walk-left": { "frames": [3, 4, 5], "frameDuration": 0.14, "loop": true },
+    "walk-right": { "frames": [6, 7, 8], "frameDuration": 0.14, "loop": true },
+    "walk-up": { "frames": [9, 10, 11], "frameDuration": 0.14, "loop": true }
+  },
+  "anchor": { "x": 0.5, "y": 1.0 },
+  "renderScale": 1,
+  "notes": "Runtime-ready 3-column x 4-row sprite sheet. Direction row order matches CharacterController."
+}

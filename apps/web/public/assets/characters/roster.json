@@ -1,0 +1,75 @@
+{
+  "version": "0.4.0",
+  "sharedSpriteLayout": {
+    "frameWidth": 16,
+    "frameHeight": 24,
+    "columns": 3,
+    "rows": 4,
+    "directions": [
+      "down",
+      "left",
+      "right",
+      "up"
+    ],
+    "anchor": {
+      "x": 0.5,
+      "y": 1
+    }
+  },
+  "characters": [
+    {
+      "id": "engineer-green",
+      "name": "Greenhill",
+      "image": "/assets/hero.png",
+      "role": "general",
+      "outfit": "field-green",
+      "palette": "green",
+      "description": "Balanced field outfit."
+    },
+    {
+      "id": "engineer-blue",
+      "name": "Azure",
+      "image": "/assets/characters/hero-blue.png",
+      "role": "developer",
+      "outfit": "guild-blue",
+      "palette": "blue",
+      "description": "Blue guild outfit with warm scarf accent."
+    },
+    {
+      "id": "engineer-rust",
+      "name": "Ember",
+      "image": "/assets/characters/hero-rust.png",
+      "role": "reviewer",
+      "outfit": "trail-rust",
+      "palette": "rust",
+      "description": "Earth-tone outfit for reviewers."
+    },
+    {
+      "id": "engineer-violet",
+      "name": "Iris",
+      "image": "/assets/characters/hero-violet.png",
+      "role": "designer",
+      "outfit": "violet-guild",
+      "palette": "violet",
+      "description": "Violet outfit for design contributors."
+    },
+    {
+      "id": "engineer-teal",
+      "name": "River",
+      "image": "/assets/characters/hero-teal.png",
+      "role": "qa",
+      "outfit": "teal-field",
+      "palette": "teal",
+      "description": "Teal outfit for quality contributors."
+    },
+    {
+      "id": "engineer-rose",
+      "name": "Bloom",
+      "image": "/assets/characters/hero-rose.png",
+      "role": "product",
+      "outfit": "rose-field",
+      "palette": "rose",
+      "description": "Rose outfit for product contributors."
+    }
+  ]
+}

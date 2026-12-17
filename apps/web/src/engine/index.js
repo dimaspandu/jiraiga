@@ -1,0 +1,10 @@
+export { Game } from "./core/Game.js";
+export { Scene } from "./core/Scene.js";
+export { GameObject } from "./core/GameObject.js";
+export { Component } from "./core/Component.js";
+export { Camera2D } from "./rendering/Camera2D.js";
+export { TileMap } from "./world/TileMap.js";
+export { TilemapRenderer } from "./world/TilemapRenderer.js";
+export { Pathfinder } from "./world/Pathfinder.js";
+export { Sprite } from "./components/Sprite.js";
+export { Animator } from "./components/Animator.js";
