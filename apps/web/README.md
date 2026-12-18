@@ -1,4 +1,4 @@
-# Jiraiga Web v0.10.2
+# Jiraiga Web v0.10.3
 
 Game-first personal work explorer for a self-hosted Taiga workspace. The frontend uses Vanilla JavaScript ES modules and the existing Canvas 2D engine.
 
@@ -36,7 +36,7 @@ pnpm preview
 
 ## API configuration and authentication
 
-The API origin is configured in `src/config/api.js`. The Go API must allow the frontend origin and credentialed requests. The browser uses `credentials: "include"` with the Jiraiga HttpOnly session cookie. Taiga access tokens, refresh tokens, and session IDs remain server-side after connection.
+The frontend uses a same-origin relative `/api` base by default. During local development, the lightweight Node server proxies `/api/*` to `API_PROXY_TARGET` (default `http://127.0.0.1:8080`). In Docker production, the web Nginx container proxies `/api/*` to the `api:8080` service. This keeps the browser away from hardcoded localhost API URLs in both environments. The Go API must allow the frontend origin and credentialed requests. The browser uses `credentials: "include"` with the Jiraiga HttpOnly session cookie. Taiga access tokens, refresh tokens, and session IDs remain server-side after connection.
 
 On the Gate page, Jiraiga automatically displays a connection guide. Sign in to the configured Taiga instance in another tab, run the guide's script in Developer Tools → Console, copy the printed JSON, and paste it into the connection field. Jiraiga validates `access_token`, `refresh_token`, and `session_id` before calling the existing `/api/v1/auth/connect` endpoint. The guide can be reopened from the Gate page at any time. Treat the JSON as a secret and never share or commit it.
 
@@ -81,6 +81,7 @@ If the Taiga deployment does not honor `assigned_to` or `user_story` filters on 
 - **WASD / Arrow keys:** Move
 - **Mouse click:** Walk to a reachable location
 - **Escape:** Close the active panel
+- **Drag panel:** Hold and drag any empty area of a panel header; the close button remains independently clickable.
 
 The existing engine, scene system, renderer, tilemap, pathfinder, and assets are retained.
 

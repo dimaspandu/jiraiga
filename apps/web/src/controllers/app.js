@@ -26,6 +26,7 @@ export class AppController {
     this.activePanel = "";
     this.searchQuery = "";
     this.message = "";
+    this.panelPosition = null;
     this.renderVersion = 0;
     this.onHashChange = () => this.render();
     this.onNpcInteract = event => {
@@ -118,6 +119,7 @@ export class AppController {
     if (route === "menu") this.bindMenu();
     if (route === "world") {
       this.bindWorld();
+      this.applyPanelPosition();
       if (!this.worldGame) await this.mountWorld(version);
       this.syncWorldCharacters();
       if (this.activePanel === "search") this.renderSearchResults();
@@ -236,6 +238,7 @@ export class AppController {
       button.addEventListener("click", () => this.openPanel(button.dataset.panel));
     });
     this.root.querySelector("#close-panel")?.addEventListener("click", () => { this.activePanel = ""; this.message = ""; this.render(); });
+    this.bindPanelDragging();
     this.root.querySelector("#world-data-search")?.addEventListener("input", event => {
       this.searchQuery = event.target.value;
       this.renderSearchResults();
@@ -250,6 +253,65 @@ export class AppController {
     });
     this.root.querySelectorAll("[data-update-task-status]").forEach(control => {
       control.addEventListener("change", event => this.updateWorkStatus("task", control.dataset.updateTaskStatus, event.target.value));
+    });
+  }
+
+
+  applyPanelPosition() {
+    const panel = this.root.querySelector("#world-panel");
+    if (!panel || !this.panelPosition) return;
+    panel.style.left = `${this.panelPosition.left}px`;
+    panel.style.top = `${this.panelPosition.top}px`;
+    panel.style.right = "auto";
+    panel.style.bottom = "auto";
+    if (this.panelPosition.height) panel.style.height = `${this.panelPosition.height}px`;
+  }
+
+  bindPanelDragging() {
+    const panel = this.root.querySelector("#world-panel");
+    const header = panel?.querySelector(".world-panel__header");
+    if (!panel || !header) return;
+
+    header.addEventListener("pointerdown", event => {
+      if (event.target.closest("button")) return;
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+
+      const panelRect = panel.getBoundingClientRect();
+      const screenRect = panel.offsetParent?.getBoundingClientRect() || { left: 0, top: 0 };
+      const startX = event.clientX;
+      const startY = event.clientY;
+      const startLeft = panelRect.left - screenRect.left;
+      const startTop = panelRect.top - screenRect.top;
+      const maxLeft = Math.max(0, (panel.offsetParent?.clientWidth || window.innerWidth) - panelRect.width);
+      const panelHeight = panelRect.height;
+      const maxTop = Math.max(0, (panel.offsetParent?.clientHeight || window.innerHeight) - panelHeight);
+
+      this.panelPosition = { left: startLeft, top: startTop, height: panelHeight };
+      panel.style.left = `${startLeft}px`;
+      panel.style.top = `${startTop}px`;
+      panel.style.right = "auto";
+      panel.style.bottom = "auto";
+      panel.style.height = `${panelHeight}px`;
+      header.classList.add("is-dragging");
+      header.setPointerCapture?.(event.pointerId);
+      event.preventDefault();
+
+      const move = moveEvent => {
+        const left = Math.min(maxLeft, Math.max(0, startLeft + moveEvent.clientX - startX));
+        const top = Math.min(maxTop, Math.max(0, startTop + moveEvent.clientY - startY));
+        this.panelPosition = { left, top, height: panelHeight };
+        panel.style.left = `${left}px`;
+        panel.style.top = `${top}px`;
+      };
+      const stop = () => {
+        header.classList.remove("is-dragging");
+        header.removeEventListener("pointermove", move);
+        header.removeEventListener("pointerup", stop);
+        header.removeEventListener("pointercancel", stop);
+      };
+      header.addEventListener("pointermove", move);
+      header.addEventListener("pointerup", stop);
+      header.addEventListener("pointercancel", stop);
     });
   }
 

@@ -1,4 +1,5 @@
-import { createServer } from "node:http";
+import { createServer, request as proxyRequest } from "node:http";
+import { request as proxyRequestHttps } from "node:https";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,6 +13,7 @@ const argument = name => {
 };
 const rootDirectory = path.resolve(projectDirectory, argument("--directory") || ".");
 const port = Number(argument("--port") || 5173);
+const apiProxyTarget = new URL(process.env.API_PROXY_TARGET || "http://127.0.0.1:8080");
 const mimeTypes = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -26,6 +28,35 @@ const mimeTypes = {
 };
 
 const server = createServer(async (request, response) => {
+  const requestUrl = new URL(request.url, `http://${request.headers.host || "localhost"}`);
+  if (requestUrl.pathname === "/api" || requestUrl.pathname.startsWith("/api/")) {
+    const proxyOptions = {
+      protocol: apiProxyTarget.protocol,
+      hostname: apiProxyTarget.hostname,
+      port: apiProxyTarget.port || undefined,
+      method: request.method,
+      path: `${requestUrl.pathname}${requestUrl.search}`,
+      headers: {
+        ...request.headers,
+        host: apiProxyTarget.host,
+        "x-forwarded-host": request.headers.host || "localhost",
+        "x-forwarded-proto": request.headers["x-forwarded-proto"] || "http"
+      }
+    };
+    const sendProxyError = error => {
+      if (response.headersSent) return response.destroy(error);
+      response.writeHead(502, { "Content-Type": "application/json; charset=utf-8" });
+      response.end(JSON.stringify({ error: "API proxy unavailable", message: error.message }));
+    };
+    const proxy = (apiProxyTarget.protocol === "https:" ? proxyRequestHttps : proxyRequest)(proxyOptions, proxyResponse => {
+      response.writeHead(proxyResponse.statusCode || 502, proxyResponse.headers);
+      proxyResponse.pipe(response);
+    });
+    proxy.on("error", sendProxyError);
+    request.pipe(proxy);
+    return;
+  }
+
   try {
     const pathname = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
     const publicTarget = path.resolve(rootDirectory, "public", `.${pathname}`);
