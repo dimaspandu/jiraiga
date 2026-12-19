@@ -7,6 +7,16 @@ Go standard-library API service that keeps Taiga credentials on the server and p
 - Go 1.23 or newer
 - Network access to the self-hosted Taiga instance
 
+## Internal structure
+
+- `cmd/server` configures and starts the HTTP server.
+- `internal/httpapi` adapts HTTP requests and responses to application operations.
+- `internal/application` coordinates session and proxy use cases through session-store, Taiga-authentication, and Taiga-request interfaces.
+- `internal/session` owns session data and the in-memory session repository.
+- `internal/taiga` implements the Taiga HTTP client.
+
+The service uses these boundaries where they make the code easier to test and maintain; it does not create a separate domain layer for simple proxy behavior.
+
 ## Run locally
 
 ```sh

@@ -1,29 +1,26 @@
 package httpapi
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"log"
 	"net/http"
-	"net/url"
 	"strings"
-	"time"
 
+	"jiraiga/services-api/internal/application"
 	"jiraiga/services-api/internal/config"
 	"jiraiga/services-api/internal/session"
-	"jiraiga/services-api/internal/taiga"
 )
 
 const cookieName = "jiraiga_session"
 
 type Server struct {
-	config config.Config
-	store  *session.Store
-	taiga  *taiga.Client
-	mux    *http.ServeMux
+	config       config.Config
+	app          *application.SessionService
+	proxyService *application.ProxyService
+	mux          *http.ServeMux
 }
 
 type connectRequest struct {
@@ -38,16 +35,20 @@ type safeUser struct {
 	FullName string `json:"full_name"`
 }
 
-func New(cfg config.Config) *Server {
-	s := &Server{config: cfg, store: session.NewStore(), taiga: taiga.NewClient(cfg.TaigaBaseURL), mux: http.NewServeMux()}
+func New(cfg config.Config, app *application.SessionService, proxyService *application.ProxyService) *Server {
+	s := &Server{config: cfg, app: app, proxyService: proxyService, mux: http.NewServeMux()}
 	s.routes()
 	return s
 }
 
-func (s *Server) Handler() http.Handler { return s.cors(s.mux) }
+func (s *Server) Handler() http.Handler {
+	return s.cors(s.mux)
+}
 
 func (s *Server) routes() {
-	s.mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, map[string]string{"status": "ok"}) })
+	s.mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	})
 	s.mux.HandleFunc("POST /api/v1/auth/connect", s.connect)
 	s.mux.HandleFunc("GET /api/v1/auth/me", s.me)
 	s.mux.HandleFunc("POST /api/v1/auth/refresh", s.refresh)
@@ -64,24 +65,21 @@ func (s *Server) connect(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 400, "Invalid JSON body")
 		return
 	}
-	if input.AccessToken == "" || input.RefreshToken == "" || input.SessionID == "" {
-		writeError(w, 400, "access_token, refresh_token, and session_id are required")
-		return
-	}
-	user, err := s.taiga.Validate(r.Context(), input.AccessToken, input.SessionID)
+	item, err := s.app.Connect(r.Context(), input.AccessToken, input.RefreshToken, input.SessionID)
 	if err != nil {
+		if errors.Is(err, application.ErrInvalidCredentials) {
+			writeError(w, 400, "access_token, refresh_token, and session_id are required")
+			return
+		}
+		if errors.Is(err, application.ErrCreateSession) {
+			writeError(w, 500, "Could not create session")
+			return
+		}
 		writeError(w, 401, "Could not validate Taiga session")
 		return
 	}
-	id, err := session.NewID()
-	if err != nil {
-		writeError(w, 500, "Could not create session")
-		return
-	}
-	item := &session.TaigaSession{ID: id, AccessToken: input.AccessToken, RefreshToken: input.RefreshToken, SessionID: input.SessionID, UserID: user.ID, Username: user.Username, FullName: user.FullName, ExpiresAt: time.Now().Add(s.config.SessionTTL)}
-	s.store.Put(item)
-	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: id, Path: "/", HttpOnly: true, Secure: s.config.CookieSecure, SameSite: http.SameSiteLaxMode, MaxAge: int(s.config.SessionTTL.Seconds())})
-	writeJSON(w, 200, map[string]any{"connected": true, "user": safeUser{ID: user.ID, Username: user.Username, FullName: user.FullName}})
+	s.setSessionCookie(w, item.ID, int(s.config.SessionTTL.Seconds()))
+	writeJSON(w, 200, map[string]any{"connected": true, "user": safeUser{ID: item.UserID, Username: item.Username, FullName: item.FullName}})
 }
 
 func (s *Server) me(w http.ResponseWriter, r *http.Request) {
@@ -107,9 +105,9 @@ func (s *Server) refresh(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) disconnect(w http.ResponseWriter, r *http.Request) {
 	if cookie, err := r.Cookie(cookieName); err == nil {
-		s.store.Delete(cookie.Value)
+		s.app.Disconnect(cookie.Value)
 	}
-	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: "", Path: "/", HttpOnly: true, Secure: s.config.CookieSecure, SameSite: http.SameSiteLaxMode, MaxAge: -1})
+	s.setSessionCookie(w, "", -1)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -118,7 +116,7 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	_, err := s.taiga.Do(r.Context(), http.MethodGet, "/api/v1/users/me", nil, item.AccessToken, item.SessionID, nil)
+	err := s.app.Check(r.Context(), item)
 	if err != nil {
 		writeJSON(w, 200, map[string]any{"connected": false})
 		return
@@ -149,100 +147,25 @@ func (s *Server) proxyPath(w http.ResponseWriter, r *http.Request, upstreamPath 
 		writeError(w, 413, "Request body too large")
 		return
 	}
-	status, data, err := s.doTaiga(r.Context(), item, r.Method, upstreamPath, body, r.Header.Get("Content-Type"))
+	data, err := s.proxyService.Forward(r.Context(), item, r.Method, upstreamPath, body, r.Header.Get("Content-Type"))
 	if err != nil {
-		log.Printf("Taiga proxy request failed: %v", err)
-		if errors.Is(err, errTaigaSessionExpired) {
+		if errors.Is(err, application.ErrTaigaSessionExpired) {
 			s.expire(w, item.ID)
 			writeError(w, 401, "Taiga session expired; reconnect with fresh credentials")
 			return
 		}
+		log.Printf("Taiga proxy request failed: %v", err)
 		writeError(w, 502, "Taiga request failed")
 		return
 	}
+	defer data.Body.Close()
 	copyResponseHeaders(w, data.Header)
-	w.WriteHeader(status)
+	w.WriteHeader(data.StatusCode)
 	_, _ = io.Copy(w, data.Body)
-	data.Body.Close()
-}
-
-var errTaigaSessionExpired = errors.New("Taiga session expired")
-
-func (s *Server) doTaiga(ctx context.Context, item *session.TaigaSession, method, path string, body []byte, contentType string) (int, *http.Response, error) {
-	usedToken := item.AccessToken
-	status, resp, err := s.rawTaiga(ctx, item, method, path, body, contentType)
-	if err == nil && status != http.StatusUnauthorized {
-		return status, resp, nil
-	}
-	if resp != nil {
-		resp.Body.Close()
-	}
-	if status != http.StatusUnauthorized {
-		return status, nil, err
-	}
-	if refreshErr := s.refreshSessionIfUnchanged(ctx, item, usedToken); refreshErr != nil {
-		return 0, nil, errTaigaSessionExpired
-	}
-	status, resp, err = s.rawTaiga(ctx, item, method, path, body, contentType)
-	if err == nil && status == http.StatusUnauthorized {
-		resp.Body.Close()
-		return 0, nil, errTaigaSessionExpired
-	}
-	return status, resp, err
-}
-
-func (s *Server) refreshSessionIfUnchanged(ctx context.Context, item *session.TaigaSession, usedToken string) error {
-	item.RefreshMu.Lock()
-	defer item.RefreshMu.Unlock()
-	if item.AccessToken != usedToken {
-		return nil
-	}
-	return s.refreshSessionLocked(ctx, item)
-}
-
-func (s *Server) rawTaiga(ctx context.Context, item *session.TaigaSession, method, path string, body []byte, contentType string) (int, *http.Response, error) {
-	target, err := url.Parse(s.config.TaigaBaseURL + path)
-	if err != nil {
-		return 0, nil, err
-	}
-	var reader io.Reader
-	if body != nil {
-		reader = bytes.NewReader(body)
-	}
-	req, err := http.NewRequestWithContext(ctx, method, target.String(), reader)
-	if err != nil {
-		return 0, nil, err
-	}
-	req.Header.Set("Authorization", "Bearer "+item.AccessToken)
-	req.Header.Set("x-session-id", item.SessionID)
-	req.Header.Set("Accept", "application/json")
-	if contentType != "" {
-		req.Header.Set("Content-Type", contentType)
-	}
-	client := &http.Client{Timeout: 30 * time.Second}
-	resp, err := client.Do(req)
-	if err != nil {
-		return 0, nil, err
-	}
-	return resp.StatusCode, resp, nil
 }
 
 func (s *Server) refreshSession(ctx context.Context, item *session.TaigaSession) error {
-	item.RefreshMu.Lock()
-	defer item.RefreshMu.Unlock()
-	return s.refreshSessionLocked(ctx, item)
-}
-
-func (s *Server) refreshSessionLocked(ctx context.Context, item *session.TaigaSession) error {
-	result, err := s.taiga.Refresh(ctx, item.RefreshToken)
-	if err != nil {
-		return err
-	}
-	item.AccessToken = result.AuthToken
-	if result.Refresh != "" {
-		item.RefreshToken = result.Refresh
-	}
-	return nil
+	return s.app.Refresh(ctx, item)
 }
 
 func (s *Server) current(w http.ResponseWriter, r *http.Request) (*session.TaigaSession, bool) {
@@ -251,7 +174,7 @@ func (s *Server) current(w http.ResponseWriter, r *http.Request) (*session.Taiga
 		writeError(w, 401, "Not connected to Taiga")
 		return nil, false
 	}
-	item, err := s.store.Get(cookie.Value)
+	item, err := s.app.Get(cookie.Value)
 	if err != nil {
 		s.expire(w, cookie.Value)
 		writeError(w, 401, "Jiraiga session expired")
@@ -261,8 +184,20 @@ func (s *Server) current(w http.ResponseWriter, r *http.Request) (*session.Taiga
 }
 
 func (s *Server) expire(w http.ResponseWriter, id string) {
-	s.store.Delete(id)
-	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: "", Path: "/", HttpOnly: true, Secure: s.config.CookieSecure, SameSite: http.SameSiteLaxMode, MaxAge: -1})
+	s.app.Disconnect(id)
+	s.setSessionCookie(w, "", -1)
+}
+
+func (s *Server) setSessionCookie(w http.ResponseWriter, value string, maxAge int) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     cookieName,
+		Value:    value,
+		Path:     "/",
+		HttpOnly: true,
+		Secure:   s.config.CookieSecure,
+		SameSite: http.SameSiteLaxMode,
+		MaxAge:   maxAge,
+	})
 }
 
 func (s *Server) cors(next http.Handler) http.Handler {
@@ -301,6 +236,7 @@ func queryString(r *http.Request) string {
 	}
 	return "?" + r.URL.RawQuery
 }
+
 func writeJSON(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
@@ -309,5 +245,3 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 func writeError(w http.ResponseWriter, status int, message string) {
 	writeJSON(w, status, map[string]string{"error": message})
 }
-
-var _ = errors.Is

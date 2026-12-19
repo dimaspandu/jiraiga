@@ -29,7 +29,10 @@ type RefreshResponse struct {
 }
 
 func NewClient(baseURL string) *Client {
-	return &Client{baseURL: strings.TrimRight(baseURL, "/"), http: &http.Client{Timeout: 30 * time.Second}}
+	return &Client{
+		baseURL: strings.TrimRight(baseURL, "/"),
+		http:    &http.Client{Timeout: 30 * time.Second},
+	}
 }
 
 func (c *Client) Validate(ctx context.Context, accessToken, sessionID string) (User, error) {
@@ -40,8 +43,11 @@ func (c *Client) Validate(ctx context.Context, accessToken, sessionID string) (U
 
 func (c *Client) Refresh(ctx context.Context, refreshToken string) (RefreshResponse, error) {
 	var result RefreshResponse
-	body, _ := json.Marshal(map[string]string{"refresh": refreshToken})
-	_, err := c.Do(ctx, http.MethodPost, "/api/v1/auth/refresh", body, "", "", &result)
+	body, err := json.Marshal(map[string]string{"refresh": refreshToken})
+	if err != nil {
+		return result, err
+	}
+	_, err = c.Do(ctx, http.MethodPost, "/api/v1/auth/refresh", body, "", "", &result)
 	if err != nil {
 		return result, err
 	}
@@ -52,33 +58,16 @@ func (c *Client) Refresh(ctx context.Context, refreshToken string) (RefreshRespo
 }
 
 func (c *Client) Do(ctx context.Context, method, path string, body []byte, accessToken, sessionID string, output any) (int, error) {
-	target, err := url.Parse(c.baseURL + path)
-	if err != nil {
-		return 0, err
-	}
-	var reader io.Reader
+	contentType := ""
 	if body != nil {
-		reader = bytes.NewReader(body)
+		contentType = "application/json"
 	}
-	req, err := http.NewRequestWithContext(ctx, method, target.String(), reader)
-	if err != nil {
-		return 0, err
-	}
-	req.Header.Set("Accept", "application/json")
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	if accessToken != "" {
-		req.Header.Set("Authorization", "Bearer "+accessToken)
-	}
-	if sessionID != "" {
-		req.Header.Set("x-session-id", sessionID)
-	}
-	resp, err := c.http.Do(req)
+	resp, err := c.Request(ctx, method, path, body, accessToken, sessionID, contentType)
 	if err != nil {
 		return 0, err
 	}
 	defer resp.Body.Close()
+
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
 	if err != nil {
 		return resp.StatusCode, err
@@ -92,6 +81,32 @@ func (c *Client) Do(ctx context.Context, method, path string, body []byte, acces
 		return resp.StatusCode, fmt.Errorf("Taiga returned HTTP %d: %s", resp.StatusCode, safeBody(data))
 	}
 	return resp.StatusCode, nil
+}
+
+func (c *Client) Request(ctx context.Context, method, path string, body []byte, accessToken, sessionID, contentType string) (*http.Response, error) {
+	target, err := url.Parse(c.baseURL + path)
+	if err != nil {
+		return nil, err
+	}
+	var reader io.Reader
+	if body != nil {
+		reader = bytes.NewReader(body)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, target.String(), reader)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Accept", "application/json")
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
+	if accessToken != "" {
+		req.Header.Set("Authorization", "Bearer "+accessToken)
+	}
+	if sessionID != "" {
+		req.Header.Set("x-session-id", sessionID)
+	}
+	return c.http.Do(req)
 }
 
 func safeBody(data []byte) string {
