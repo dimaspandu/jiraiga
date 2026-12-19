@@ -48,8 +48,9 @@ export class DemoScene extends Scene {
   }
 
   _createPlayer() {
+    const character = this.characterCatalog.get("engineer-green");
     const sprite = this.characterCatalog.createSprite(
-      "engineer-green",
+      character.id,
       { scale: 1 }
     );
 
@@ -82,6 +83,7 @@ export class DemoScene extends Scene {
       {
         speed: 76,
         sprite,
+        animationProfile: character.animationProfile,
         tilemap: this.tilemap,
         pathfinder: this.pathfinder
       }
@@ -184,6 +186,7 @@ export class DemoScene extends Scene {
       object.addComponent("controller", CharacterController, {
         speed: 28 + Math.random() * 10,
         sprite,
+        animationProfile: appearance.animationProfile,
         tilemap: this.tilemap,
         pathfinder: this.pathfinder
       });
@@ -320,6 +323,11 @@ export class DemoScene extends Scene {
       if (this._handleNpcClick(world)) return;
       const tile = this.tilemap.worldToTile(world.x, world.y);
       if (this.tilemap.isInside(tile.col, tile.row) && !this.tilemap.isBlocked(tile.col, tile.row)) controller.moveTo(tile.col, tile.row);
+    }
+    if (input.wasKeyPressed("Space")) {
+      if (controller.state === "sitting") controller.stand();
+      else controller.sit();
+      return;
     }
     if (controller.path.length) return;
     const current = controller.getTilePosition();

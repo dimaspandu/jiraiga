@@ -1,6 +1,6 @@
 # Jiraiga Character Roster
 
-The roster uses one shared 3-column x 4-row sprite layout. Each frame is 16x24 pixels; rows are ordered down, left, right, up. Each row contains three walking frames.
+The roster supports both the original 3-column x 4-row sprites and the newer 4-column x 5-row sprites. Original frames are 16x24 pixels. Hero v2 frames are 32x40 pixels; rows are ordered down, left, right, up, and sitting.
 
 ## Available appearances
 
@@ -12,6 +12,10 @@ The roster uses one shared 3-column x 4-row sprite layout. Each frame is 16x24 p
 | `engineer-violet` | Iris | Designer | `/assets/characters/hero-violet.png` |
 | `engineer-teal` | River | QA | `/assets/characters/hero-teal.png` |
 | `engineer-rose` | Bloom | Product | `/assets/characters/hero-rose.png` |
+| `engineer-1` | Adventurer 1 | General | `/assets/characters/hero-1.png` |
+| `engineer-2` | Adventurer 2 | General | `/assets/characters/hero-2.png` |
+| `engineer-3` | Adventurer 3 | General | `/assets/characters/hero-3.png` |
+| `engineer-4` | Adventurer 4 | General | `/assets/characters/hero-4.png` |
 
 ## Runtime usage
 
@@ -19,9 +23,10 @@ The roster uses one shared 3-column x 4-row sprite layout. Each frame is 16x24 p
 
 ## Adding an appearance
 
-1. Add a PNG with the same 48x96 dimensions and transparent background.
-2. Keep each frame 16x24 and preserve the 3x4 direction layout.
-3. Add its metadata entry to `roster.json`.
-4. No gameplay code changes are required.
+1. Add a PNG with a transparent background.
+2. Choose the matching frame size and grid: legacy sprites use 16x24 frames in a 3x4 grid; hero-v2 sprites use 32x40 frames in a 4x5 grid.
+3. Add its metadata entry to `roster.json` and reference the matching sprite layout and animation profile IDs.
 
-The current roster provides outfit palette variants over a shared base animation. It is an extensible starter roster, not a set of distinct body rigs or gender-specific silhouettes yet.
+Press **Space** to sit or stand when using a character with a sitting animation.
+
+The roster can mix sprite sheets with different frame sizes and animation layouts. Characters that share a sheet format can reuse the same layout and animation profile metadata.

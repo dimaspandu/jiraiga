@@ -16,15 +16,85 @@
       "y": 1
     }
   },
+  "spriteLayouts": {
+    "hero-v2": {
+      "frameWidth": 32,
+      "frameHeight": 40,
+      "columns": 4,
+      "rows": 5,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      }
+    }
+  },
+  "animationProfiles": {
+    "hero-v2": {
+      "frameDuration": 0.14,
+      "directions": {
+        "down": { "frames": [0, 1, 2, 3], "idleFrame": 1 },
+        "left": { "frames": [4, 5, 6, 7], "idleFrame": 5 },
+        "right": { "frames": [8, 9, 10, 11], "idleFrame": 9 },
+        "up": { "frames": [12, 13, 14, 15], "idleFrame": 13 }
+      },
+      "sit": { "frames": [16, 17, 18, 19], "frameDuration": 0.2, "loop": false }
+    }
+  },
   "characters": [
     {
       "id": "engineer-green",
       "name": "Greenhill",
       "image": "/assets/hero.png",
+      "spriteLayout": "hero-v2",
+      "animationProfile": "hero-v2",
       "role": "general",
       "outfit": "field-green",
       "palette": "green",
       "description": "Balanced field outfit."
+    },
+    {
+      "id": "engineer-1",
+      "name": "Adventurer 1",
+      "image": "/assets/characters/hero-1.png",
+      "spriteLayout": "hero-v2",
+      "animationProfile": "hero-v2",
+      "role": "general",
+      "outfit": "field-one",
+      "palette": "brown",
+      "description": "Field adventurer appearance."
+    },
+    {
+      "id": "engineer-2",
+      "name": "Adventurer 2",
+      "image": "/assets/characters/hero-2.png",
+      "spriteLayout": "hero-v2",
+      "animationProfile": "hero-v2",
+      "role": "general",
+      "outfit": "field-two",
+      "palette": "navy",
+      "description": "Field adventurer appearance."
+    },
+    {
+      "id": "engineer-3",
+      "name": "Adventurer 3",
+      "image": "/assets/characters/hero-3.png",
+      "spriteLayout": "hero-v2",
+      "animationProfile": "hero-v2",
+      "role": "general",
+      "outfit": "field-three",
+      "palette": "violet",
+      "description": "Field adventurer appearance."
+    },
+    {
+      "id": "engineer-4",
+      "name": "Adventurer 4",
+      "image": "/assets/characters/hero-4.png",
+      "spriteLayout": "hero-v2",
+      "animationProfile": "hero-v2",
+      "role": "general",
+      "outfit": "field-four",
+      "palette": "gray",
+      "description": "Field adventurer appearance."
     },
     {
       "id": "engineer-blue",

@@ -20,24 +20,35 @@ export class CharacterCatalog {
   }
 
   list() {
-    return this.roster.characters.map(character => ({ ...character }));
+    return this.roster.characters.map(character => ({
+      ...character,
+      animationProfile: typeof character.animationProfile === "string"
+        ? this.roster.animationProfiles?.[character.animationProfile]
+        : character.animationProfile
+    }));
   }
 
   get(id) {
     const character = this.characters.get(id);
     if (!character) throw new Error(`Unknown character: ${id}`);
-    return { ...character, image: this.assets.get(id) };
+    const animationProfile = typeof character.animationProfile === "string"
+      ? this.roster.animationProfiles?.[character.animationProfile]
+      : character.animationProfile;
+    return { ...character, animationProfile, image: this.assets.get(id) };
   }
 
   createSprite(id, options = {}) {
     const character = this.get(id);
-    const layout = this.roster.sharedSpriteLayout;
+    const spriteLayout = typeof character.spriteLayout === "string"
+      ? this.roster.spriteLayouts?.[character.spriteLayout]
+      : character.spriteLayout;
+    const layout = spriteLayout ?? this.roster.sharedSpriteLayout;
     return new Sprite({
       image: character.image,
       frameWidth: layout.frameWidth,
       frameHeight: layout.frameHeight,
-      anchorX: layout.anchor.x,
-      anchorY: layout.anchor.y,
+      anchorX: layout.anchor?.x ?? this.roster.sharedSpriteLayout.anchor.x,
+      anchorY: layout.anchor?.y ?? this.roster.sharedSpriteLayout.anchor.y,
       smoothing: false,
       ...options
     });

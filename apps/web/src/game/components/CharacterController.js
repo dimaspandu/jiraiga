@@ -1,33 +1,78 @@
 import { Animator } from "../../engine/components/Animator.js";
 
-const DIRECTIONS = {
-  down: { row: 0, idle: 1 },
-  left: { row: 1, idle: 4 },
-  right: { row: 2, idle: 7 },
-  up: { row: 3, idle: 10 }
+const LEGACY_ANIMATION_PROFILE = {
+  frameDuration: 0.14,
+  directions: {
+    down: { frames: [0, 1, 2], idleFrame: 1 },
+    left: { frames: [3, 4, 5], idleFrame: 4 },
+    right: { frames: [6, 7, 8], idleFrame: 7 },
+    up: { frames: [9, 10, 11], idleFrame: 10 }
+  }
 };
 
 export class CharacterController {
-  constructor(gameObject, { speed = 78, sprite, tilemap, pathfinder } = {}) {
+  constructor(gameObject, {
+    speed = 78,
+    sprite,
+    tilemap,
+    pathfinder,
+    animationProfile = LEGACY_ANIMATION_PROFILE
+  } = {}) {
     this.gameObject = gameObject;
     this.speed = speed;
     this.sprite = sprite;
     this.tilemap = tilemap;
     this.pathfinder = pathfinder;
+    this.animationProfile = animationProfile;
     this.direction = "down";
     this.moving = false;
     this.wasMoving = false;
+    this.state = "idle";
     this.path = [];
 
-    this.animator = new Animator({
-      animations: {
-        "walk-down": { frames: [0, 1, 2], frameDuration: 0.14 },
-        "walk-left": { frames: [3, 4, 5], frameDuration: 0.14 },
-        "walk-right": { frames: [6, 7, 8], frameDuration: 0.14 },
-        "walk-up": { frames: [9, 10, 11], frameDuration: 0.14 }
-      }
-    });
-    this.sprite.setFrame(DIRECTIONS.down.idle);
+    this.animator = new Animator({ animations: this._createAnimations() });
+    this.sprite.setFrame(this._idleFrame());
+  }
+
+  _createAnimations() {
+    const animations = {};
+    for (const [direction, definition] of Object.entries(this.animationProfile.directions)) {
+      animations[`walk-${direction}`] = {
+        frames: definition.frames,
+        frameDuration: this.animationProfile.frameDuration ?? 0.14,
+        loop: true
+      };
+    }
+    if (this.animationProfile.sit) {
+      animations.sit = {
+        ...this.animationProfile.sit,
+        frameDuration: this.animationProfile.sit.frameDuration ?? 0.2,
+        loop: this.animationProfile.sit.loop ?? false
+      };
+    }
+    return animations;
+  }
+
+  _idleFrame(direction = this.direction) {
+    return this.animationProfile.directions[direction].idleFrame;
+  }
+
+  sit() {
+    if (!this.animationProfile.sit || this.path.length) return false;
+    this.state = "sitting";
+    this.moving = false;
+    this.wasMoving = false;
+    this.animator.play("sit");
+    this.sprite.setFrame(this.animator.frame);
+    return true;
+  }
+
+  stand() {
+    if (this.state !== "sitting") return false;
+    this.state = "idle";
+    this.animator.setFrame(this._idleFrame());
+    this.sprite.setFrame(this.animator.frame);
+    return true;
   }
 
   getTilePosition() {
@@ -38,6 +83,7 @@ export class CharacterController {
   }
 
   moveTo(col, row) {
+    if (this.state === "sitting") this.stand();
     const start = this.getTilePosition();
     this.path = this.pathfinder.findPath(start, { col, row });
     this.moving = this.path.length > 0;
@@ -79,11 +125,16 @@ export class CharacterController {
     this.moving = this.path.length > 0;
 
     if (this.moving) {
+      this.state = "walking";
       if (!this.wasMoving) this._playWalkAnimation();
       this.animator.update(dt);
       this.sprite.setFrame(this.animator.frame);
+    } else if (this.state === "sitting") {
+      this.animator.update(dt);
+      this.sprite.setFrame(this.animator.frame);
     } else {
-      this.sprite.setFrame(DIRECTIONS[this.direction].idle);
+      this.state = "idle";
+      this.sprite.setFrame(this._idleFrame());
     }
 
     this.wasMoving = this.moving;
