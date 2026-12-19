@@ -16,7 +16,7 @@ Jiraiga starts from the current user's work, not from the full project backlog:
 
 ## Requirements
 
-- Node.js version supported by this package
+- Node.js 20.19 or newer
 - pnpm 10+
 - Jiraiga Go API running and configured to reach Taiga
 
@@ -39,6 +39,16 @@ pnpm preview
 The frontend uses a same-origin relative `/api` base by default. During local development, the lightweight Node server proxies `/api/*` to `API_PROXY_TARGET` (default `http://127.0.0.1:8080`). In Docker production, the web Nginx container proxies `/api/*` to the `api:8080` service. This keeps the browser away from hardcoded localhost API URLs in both environments. The Go API must allow the frontend origin and credentialed requests. The browser uses `credentials: "include"` with the Jiraiga HttpOnly session cookie. Taiga access tokens, refresh tokens, and session IDs remain server-side after connection.
 
 On the Gate page, Jiraiga automatically displays a connection guide. Sign in to the configured Taiga instance in another tab, run the guide's script in Developer Tools → Console, copy the printed JSON, and paste it into the connection field. Jiraiga validates `access_token`, `refresh_token`, and `session_id` before calling the existing `/api/v1/auth/connect` endpoint. The guide can be reopened from the Gate page at any time. Treat the JSON as a secret and never share or commit it.
+
+## Frontend structure
+
+- `src/controllers` coordinates application navigation, user actions, and the game lifecycle.
+- `src/services` contains API adapters, work requests, workspace data caching, and work-data derivation.
+- `src/views` renders the connection, project selection, and world UI. World panels are separated by view responsibility.
+- `src/engine` contains reusable Canvas engine systems; `src/game` and `src/scenes` contain Jiraiga gameplay behavior.
+- `test` contains Node's built-in test-runner suites for API requests, work data, and engine primitives.
+
+The frontend keeps these boundaries lightweight and uses native ES modules without a framework or runtime dependency bundle.
 
 ## Personal work API requests
 
@@ -89,7 +99,7 @@ The existing engine, scene system, renderer, tilemap, pathfinder, and assets are
 
 ```sh
 # Frontend
-node --check src/controllers/app.js
+pnpm test
 pnpm build
 
 # Backend

@@ -24,6 +24,6 @@ export function menuView(projects = [], user = null, query = "", message = "") {
     ${message ? `<p class="menu-message" role="status">${escapeHTML(message)}</p>` : ""}
     <div class="world-search"><span aria-hidden="true">⌕</span><input id="world-search" type="search" value="${escapeHTML(query)}" placeholder="Find a world by name..." aria-label="Search projects" /><kbd>SEARCH</kbd></div>
     <section class="world-grid" aria-label="Available worlds">${cards}<div class="world-empty" ${cards ? "hidden" : ""}><span>✧</span><h2>${query ? "No worlds found" : "No worlds available"}</h2><p>${query ? "Try another search term." : "This Taiga account does not have any accessible projects yet."}</p></div></section>
-    <footer class="menu-footer"><span>JIRAIGA / WORLD GATE</span><span>YOUR TEAM'S WORKSPACE, REIMAGINED</span><span>0.10.0</span></footer>
+    <footer class="menu-footer"><span>JIRAIGA / WORLD GATE</span><span>YOUR TEAM'S WORKSPACE, REIMAGINED</span><span>0.10.3</span></footer>
   </main>`;
 }

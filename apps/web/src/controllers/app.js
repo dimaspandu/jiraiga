@@ -1,7 +1,13 @@
 import { authService } from "../services/auth.js";
 import { projectService } from "../services/projects.js";
 import { workService } from "../services/work.js";
-import { normalizeProjects } from "../utils/dom.js";
+import { WorldDataStore } from "../services/worldData.js";
+import {
+  buildCharacterRoster as createCharacterRoster,
+  deriveMyStories,
+  getVisibleStories as selectVisibleStories,
+} from "../services/workModel.js";
+import { escapeHTML, normalizeProjects } from "../utils/dom.js";
 import { connectView } from "../views/connect.js";
 import { menuView } from "../views/menu.js";
 import { worldView } from "../views/world.js";
@@ -15,12 +21,8 @@ export class AppController {
     this.selectedProject = null;
     this.worldGame = null;
     this.worldCharacterKey = "";
-    this.worldData = { epics: [], stories: [], tasks: [], myTasks: [], characters: [], storyStatuses: [], taskStatuses: [], members: [] };
-    this.loaded = new Set();
-    this.loadingData = new Map();
-    this.storyContexts = new Map();
-    this.epicStoryContexts = new Map();
-    this.epicTaskContexts = new Map();
+    this.worldDataStore = new WorldDataStore(workService);
+    this.worldData = this.worldDataStore.data;
     this.selectionVersion = 0;
     this.selected = { epic: null, story: null, task: null, character: null };
     this.activePanel = "";
@@ -214,12 +216,7 @@ export class AppController {
         const id = card.dataset.enterWorld;
         this.selectedProject = this.projects.find(project => String(project.id ?? project.slug) === String(id)) || null;
         if (!this.selectedProject) return;
-        this.worldData = { epics: [], stories: [], tasks: [], myTasks: [], characters: [], storyStatuses: [], taskStatuses: [], members: [] };
-        this.loaded.clear();
-        this.loadingData.clear();
-        this.storyContexts.clear();
-        this.epicStoryContexts.clear();
-        this.epicTaskContexts.clear();
+        this.worldData = this.worldDataStore.reset();
         this.selectionVersion += 1;
         this.selected = { epic: null, story: null, task: null, character: null };
         this.activePanel = "";
@@ -363,79 +360,16 @@ export class AppController {
   }
 
   async ensureData(kind) {
-    if (this.loaded.has(kind)) return this.worldData[kind];
-
-    const projectId = this.selectedProject?.id;
-    if (!projectId || !Number.isFinite(Number(projectId))) {
-      throw new Error("The selected Taiga project does not expose a numeric project ID.");
-    }
-
     if (kind === "epicStories") return this.ensureEpicStories(this.selected.epic?.id);
-
-    const userId = this.user?.id;
-    if (kind === "myTasks" && (userId === undefined || userId === null)) {
-      throw new Error("The current Taiga user ID is unavailable. Reconnect to Taiga and try again.");
-    }
-
-    const requestKey = `${projectId}:${kind}:${kind === "myTasks" ? userId : ""}`;
-    if (this.loadingData.has(requestKey)) return this.loadingData.get(requestKey);
-
-    const loaders = {
-      epics: () => workService.epics(projectId),
-      myTasks: () => workService.myTasks(projectId, userId)
-    };
-    const loader = loaders[kind];
-    if (!loader) throw new Error(`Unknown lazy-loaded collection: ${kind}`);
-
-    const pending = (async () => {
-      const payload = await loader();
-      const rows = normalizeProjects(payload);
-      if (String(this.selectedProject?.id) !== String(projectId)) return rows;
-      this.worldData[kind] = rows;
-      this.loaded.add(kind);
-      return rows;
-    })();
-
-    this.loadingData.set(requestKey, pending);
-    try {
-      return await pending;
-    } finally {
-      this.loadingData.delete(requestKey);
-    }
+    return this.worldDataStore.ensureCollection(kind, this.selectedProject?.id, this.user?.id);
   }
 
   async ensureStoryContext(storyId) {
-    if (!storyId) return null;
-    const projectId = this.selectedProject?.id;
-    const cacheKey = `${projectId}:${storyId}`;
-    if (this.storyContexts.has(cacheKey)) return this.storyContexts.get(cacheKey);
-    if (this.loadingData.has(`story:${cacheKey}`)) return this.loadingData.get(`story:${cacheKey}`);
-
-    const pending = (async () => {
-      const [storyPayload, taskPayload] = await Promise.all([
-        workService.story(storyId),
-        workService.storyTasks(projectId, storyId)
-      ]);
-      const story = Array.isArray(storyPayload) ? storyPayload[0] : storyPayload?.data || storyPayload;
-      const tasks = normalizeProjects(taskPayload);
-      const context = { story, tasks };
-      if (String(this.selectedProject?.id) === String(projectId)) {
-        this.storyContexts.set(cacheKey, context);
-        const activeStoryId = this.selected.story?.id;
-        if (activeStoryId !== undefined && String(activeStoryId) === String(storyId)) {
-          this.worldData.stories = [story];
-          this.worldData.tasks = tasks;
-        }
-      }
-      return context;
-    })();
-
-    this.loadingData.set(`story:${cacheKey}`, pending);
-    try {
-      return await pending;
-    } finally {
-      this.loadingData.delete(`story:${cacheKey}`);
-    }
+    return this.worldDataStore.ensureStoryContext(
+      this.selectedProject?.id,
+      storyId,
+      activeStoryId => String(this.selected.story?.id) === String(activeStoryId),
+    );
   }
 
   async selectItem(kind, id) {
@@ -502,90 +436,32 @@ export class AppController {
   }
 
   async ensureEpicStories(epicId) {
-    if (!epicId) return [];
-    const projectId = this.selectedProject?.id;
-    if (!projectId || !Number.isFinite(Number(projectId))) {
-      throw new Error("The selected Taiga project does not expose a numeric project ID.");
-    }
-
-    const cacheKey = `${projectId}:${epicId}`;
-    if (this.epicStoryContexts.has(cacheKey)) {
-      const stories = this.epicStoryContexts.get(cacheKey);
-      this.worldData.stories = stories;
-      return stories;
-    }
-    const requestKey = `epic-stories:${cacheKey}`;
-    if (this.loadingData.has(requestKey)) return this.loadingData.get(requestKey);
-
-    const pending = (async () => {
-      const rows = await workService.epicStories(projectId, epicId);
-      if (String(this.selectedProject?.id) !== String(projectId)) return rows;
-      this.epicStoryContexts.set(cacheKey, rows);
-      if (String(this.selected.epic?.id) === String(epicId)) this.worldData.stories = rows;
-      return rows;
-    })();
-
-    this.loadingData.set(requestKey, pending);
-    try {
-      return await pending;
-    } finally {
-      this.loadingData.delete(requestKey);
-    }
+    return this.worldDataStore.ensureEpicStories(
+      this.selectedProject?.id,
+      epicId,
+      activeEpicId => String(this.selected.epic?.id) === String(activeEpicId),
+    );
   }
 
   async ensureEpicContext(epicId) {
-    const stories = await this.ensureEpicStories(epicId);
-    const projectId = this.selectedProject?.id;
-    const cacheKey = `${projectId}:${epicId}`;
-    if (this.epicTaskContexts.has(cacheKey)) return this.epicTaskContexts.get(cacheKey);
-    const requestKey = `epic-tasks:${cacheKey}`;
-    if (this.loadingData.has(requestKey)) return this.loadingData.get(requestKey);
-
-    const pending = (async () => {
-      const contexts = [];
-      const queue = [...stories];
-      const worker = async () => {
-        while (queue.length) {
-          const story = queue.shift();
-          const storyId = story.id;
-          try {
-            const context = await this.ensureStoryContext(storyId);
-            contexts.push({ story: context.story || story, tasks: context.tasks || [] });
-          } catch (error) {
-            // Keep the Epic roster useful even if one Story's task request fails.
-            contexts.push({ story, tasks: [], error: error.message });
-          }
-        }
-      };
-      await Promise.all(Array.from({ length: Math.min(4, queue.length) }, worker));
-      const result = contexts;
-      if (String(this.selectedProject?.id) === String(projectId)) {
-        this.epicTaskContexts.set(cacheKey, result);
-      }
-      return result;
-    })();
-
-    this.loadingData.set(requestKey, pending);
-    try {
-      return await pending;
-    } finally {
-      this.loadingData.delete(requestKey);
-    }
+    return this.worldDataStore.ensureEpicContext(
+      this.selectedProject?.id,
+      epicId,
+      activeEpicId => String(this.selected.epic?.id) === String(activeEpicId),
+      activeStoryId => String(this.selected.story?.id) === String(activeStoryId),
+    );
   }
 
   getMyStories() {
-    const stories = new Map();
-    for (const task of this.worldData.myTasks) {
-      const story = task.user_story_extra_info;
-      const storyId = task.user_story ?? story?.id;
-      if (!storyId) continue;
-      stories.set(String(storyId), story?.id ? story : { id: storyId, subject: `User Story #${storyId}` });
-    }
-    return [...stories.values()];
+    return deriveMyStories(this.worldData.myTasks);
   }
 
   getVisibleStories() {
-    return this.selected.epic ? (this.worldData.stories || []) : this.getMyStories();
+    return selectVisibleStories({
+      epic: this.selected.epic,
+      stories: this.worldData.stories,
+      myTasks: this.worldData.myTasks,
+    });
   }
 
   syncWorldCharacters() {
@@ -601,46 +477,17 @@ export class AppController {
   }
 
   buildCharacterRoster() {
-    const story = this.selected.story;
     const epic = this.selected.epic;
-    const epicContexts = epic && !story
-      ? (this.epicTaskContexts.get(`${this.selectedProject?.id}:${epic.id}`) || [])
+    const epicContexts = epic && !this.selected.story
+      ? (this.worldDataStore.epicTaskContexts.get(`${this.selectedProject?.id}:${epic.id}`) || [])
       : [];
-    const contexts = story
-      ? [{ story, tasks: this.worldData.tasks || [] }]
-      : epicContexts;
-    const users = new Map();
-    const add = (userId, user, item, type) => {
-      if (userId === null || userId === undefined) return;
-      if (this.user?.id !== undefined && String(userId) === String(this.user.id)) return;
-      const key = String(userId);
-      if (!users.has(key)) users.set(key, {
-        ...(user || {}),
-        id: userId,
-        full_name: user?.full_name || user?.full_name_display || user?.username || `User #${userId}`,
-        assignedTasks: [],
-        assignedStories: [],
-        assignedEpics: epic ? [epic] : []
-      });
-      const person = users.get(key);
-      const field = type === "task" ? "assignedTasks" : "assignedStories";
-      if (item && !person[field].some(entry => String(entry.id) === String(item.id))) person[field].push(item);
-    };
-
-    for (const context of contexts) {
-      const currentStory = context.story;
-      if (currentStory?.assigned_to !== null && currentStory?.assigned_to !== undefined) {
-        add(currentStory.assigned_to, currentStory.assigned_to_extra_info, currentStory, "story");
-      }
-      for (const task of context.tasks || []) {
-        add(task.assigned_to, task.assigned_to_extra_info, task, "task");
-      }
-    }
-
-    return [...users.values()].map(person => ({
-      ...person,
-      workItems: [...person.assignedStories, ...person.assignedTasks]
-    }));
+    return createCharacterRoster({
+      story: this.selected.story,
+      epic,
+      epicTaskContexts: epicContexts,
+      tasks: this.worldData.tasks,
+      currentUser: this.user,
+    });
   }
 
   async submitQuest(event) {
@@ -685,7 +532,7 @@ export class AppController {
     try {
       await workService.createTask(this.selectedProject.id, payload);
       if (this.selected.story) {
-        this.storyContexts.delete(`${this.selectedProject.id}:${this.selected.story.id}`);
+        this.worldDataStore.invalidateStory(this.selectedProject.id, this.selected.story.id);
         const context = await this.ensureStoryContext(this.selected.story.id);
         this.worldData.tasks = context.tasks;
       }
@@ -704,12 +551,12 @@ export class AppController {
     try {
       if (kind === "story") {
         await workService.updateStory(id, { status: Number(statusId) });
-        this.storyContexts.delete(`${this.selectedProject.id}:${id}`);
+        this.worldDataStore.invalidateStory(this.selectedProject.id, id);
         const context = await this.ensureStoryContext(id);
         this.selected.story = context.story;
       } else {
         await workService.updateTask(id, { status: Number(statusId) });
-        this.storyContexts.delete(`${this.selectedProject.id}:${this.selected.story?.id}`);
+        this.worldDataStore.invalidateStory(this.selectedProject.id, this.selected.story?.id);
         const context = await this.ensureStoryContext(this.selected.story?.id);
         this.selected.task = context.tasks.find(item => String(item.id) === String(id)) || this.selected.task;
         const ownTask = this.worldData.myTasks.find(item => String(item.id) === String(id));
@@ -730,12 +577,8 @@ export class AppController {
       const story = task.user_story_extra_info?.subject || "";
       return !query || `${task.subject || ""} ${task.description || ""} ${story}`.toLowerCase().includes(query);
     });
-    target.innerHTML = matches.length ? matches.map(task => `<button class="data-row" type="button" data-select-kind="tasks" data-select-id="${task.id}"><span class="data-row__marker">•</span><span class="data-row__main"><strong>${this.escapeText(task.subject || `Task #${task.id}`)}</strong><small>${this.escapeText(task.user_story_extra_info?.subject || "User Story unavailable")}</small></span><span class="data-row__arrow">↗</span></button>`).join("") : `<div class="panel-empty">No matching assigned tasks found.</div>`;
+    target.innerHTML = matches.length ? matches.map(task => `<button class="data-row" type="button" data-select-kind="tasks" data-select-id="${escapeHTML(task.id)}"><span class="data-row__marker">•</span><span class="data-row__main"><strong>${escapeHTML(task.subject || `Task #${task.id}`)}</strong><small>${escapeHTML(task.user_story_extra_info?.subject || "User Story unavailable")}</small></span><span class="data-row__arrow">↗</span></button>`).join("") : `<div class="panel-empty">No matching assigned tasks found.</div>`;
     target.querySelectorAll("[data-select-kind]").forEach(button => button.addEventListener("click", () => this.selectItem(button.dataset.selectKind, button.dataset.selectId)));
-  }
-
-  escapeText(value) {
-    return String(value).replace(/[&<>"']/g, character => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[character]);
   }
 
   async mountWorld(version) {
@@ -773,11 +616,7 @@ export class AppController {
       this.user = null;
       this.projects = [];
       this.selectedProject = null;
-      this.worldData = { epics: [], stories: [], tasks: [], myTasks: [], characters: [], storyStatuses: [], taskStatuses: [], members: [] };
-      this.loaded.clear();
-      this.loadingData.clear();
-      this.storyContexts.clear();
-      this.epicStoryContexts.clear();
+      this.worldData = this.worldDataStore.reset();
       this.selectionVersion += 1;
       this.activePanel = "";
       location.hash = "#/connect";

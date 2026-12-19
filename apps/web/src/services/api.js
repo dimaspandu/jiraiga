@@ -9,6 +9,18 @@ export class ApiError extends Error {
   }
 }
 
+async function readPayload(response) {
+  const text = await response.text();
+  if (!text) return "";
+  if (!(response.headers.get("content-type") || "").includes("application/json")) return text;
+
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
 export async function requestWithMeta(path, options = {}) {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     credentials: "include",
@@ -20,15 +32,12 @@ export async function requestWithMeta(path, options = {}) {
     },
   });
 
-  const contentType = response.headers.get("content-type") || "";
-  const payload = contentType.includes("application/json")
-    ? await response.json()
-    : await response.text();
+  const payload = await readPayload(response);
 
   if (!response.ok) {
     const message = typeof payload === "object" && payload
-      ? payload.error || payload.message || `Request gagal (${response.status})`
-      : payload || `Request gagal (${response.status})`;
+      ? payload.error || payload.message || `Request failed (${response.status})`
+      : payload || `Request failed (${response.status})`;
     throw new ApiError(message, response.status, payload);
   }
 

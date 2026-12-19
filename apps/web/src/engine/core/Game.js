@@ -8,6 +8,7 @@ import { EventBus } from "../events/EventBus.js";
 export class Game {
   constructor({ canvas, pixelRatio = 2, background = "#17251f" } = {}) {
     if (!canvas) throw new Error("Game requires a canvas element.");
+
     this.events = new EventBus();
     this.renderer = new Renderer2D(canvas, { pixelRatio, background });
     this.input = new InputManager(canvas);
@@ -16,23 +17,35 @@ export class Game {
     this.isRunning = false;
     this.isPaused = false;
     this.loop = new GameLoop({
-      update: dt => this.scene?.update(dt),
-      fixedUpdate: dt => this.scene?.fixedUpdate(dt),
-      render: dt => {
+      update: delta => this.scene?.update(delta),
+      fixedUpdate: delta => this.scene?.fixedUpdate(delta),
+      render: delta => {
         if (!this.scene) return;
-        this.scene.render(dt);
+        this.scene.render(delta);
         this.renderer.render(this.scene);
-      }
+      },
     });
     this.loop.onFPS = fps => this.emit("fps", { fps });
     this._resizeObserver = new ResizeObserver(() => this.renderer.resize());
     this._resizeObserver.observe(canvas);
   }
 
-  get scene() { return this.scenes.current; }
-  on(type, callback) { return this.events.on(type, callback); }
-  emit(type, payload) { this.events.emit(type, payload); }
-  async loadScene(scene) { await this.scenes.load(scene); return scene; }
+  get scene() {
+    return this.scenes.current;
+  }
+
+  on(type, callback) {
+    return this.events.on(type, callback);
+  }
+
+  emit(type, payload) {
+    this.events.emit(type, payload);
+  }
+
+  async loadScene(scene) {
+    await this.scenes.load(scene);
+    return scene;
+  }
 
   start() {
     if (!this.scene) throw new Error("Load a scene before starting the game.");
@@ -63,7 +76,11 @@ export class Game {
     this.loop.stepOnce();
   }
 
-  stop() { this.loop.stop(); this.isRunning = false; this.isPaused = false; }
+  stop() {
+    this.loop.stop();
+    this.isRunning = false;
+    this.isPaused = false;
+  }
 
   async dispose() {
     this.stop();

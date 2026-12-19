@@ -1,11 +1,11 @@
 import { Scene } from "../engine/core/Scene.js";
 import { Camera2D } from "../engine/rendering/Camera2D.js";
 import { TileMap } from "../engine/world/TileMap.js";
-import { TilemapRenderer } from "../engine/world/TilemapRenderer.js";
 import { Sprite } from "../engine/components/Sprite.js";
 import { Pathfinder } from "../engine/world/Pathfinder.js";
 import { CharacterController } from "../game/components/CharacterController.js";
 import { CharacterCatalog } from "../game/characters/CharacterCatalog.js";
+import { createDemoWorld } from "./demoWorld.js";
 
 export class DemoScene extends Scene {
   constructor(worldName = "Project World") {
@@ -33,83 +33,12 @@ export class DemoScene extends Scene {
       ["guild-house", "/assets/guild-house.png"]
     ]);
     this.characterCatalog = await CharacterCatalog.load(assets);
-    this._createWorld();
-    this._createProps();
+    this.tilemapRenderer = createDemoWorld(this);
     this._createPlayer();
     this.camera.follow(this.player);
     this.assetsReady = true;
   }
 
-  _createWorld() {
-    const map = this.tilemap;
-    map.fill("ground", "grass");
-    for (let row = 0; row < map.height; row++) {
-      for (let col = 0; col < map.width; col++) {
-        if ((col * 7 + row * 11) % 37 === 0) map.setTile("detail", col, row, "grass-detail");
-      }
-    }
-    // Winding village road.
-    for (let col = 0; col < 34; col++) {
-      const row = col < 10 ? 15 : col < 20 ? 14 : 13;
-      for (let offset = 0; offset < 3; offset++) map.setTile("ground", col, row + offset, "path");
-    }
-    for (let row = 10; row <= 17; row++) {
-      for (let col = 15; col <= 17; col++) map.setTile("ground", col, row, "path");
-    }
-    // Small pond and shore.
-    for (let row = 4; row <= 8; row++) {
-      for (let col = 4; col <= 9; col++) {
-        const edge = row === 4 || row === 8 || col === 4 || col === 9;
-        map.setTile("ground", col, row, edge ? "shore" : "water");
-        if (!edge) map.setBlocked(col, row);
-      }
-    }
-    // Decorative grass patches.
-    for (const [col, row] of [[2,3],[3,10],[11,5],[12,6],[25,4],[28,8],[30,18],[5,20],[21,20],[24,19],[31,5]]) {
-      map.setTile("detail", col, row, "flower");
-    }
-
-    this.tilemapRenderer = new TilemapRenderer(map, {
-      tileset: this.game.assets.get("tileset"), tileSize: 32, columns: 8
-    });
-    this.tilemapRenderer
-      .define("grass", 4)
-      .define("grass-detail", 1)
-      .define("path", 11)
-      .define("water", 24)
-      .define("flower", 56)
-      .define("shore", 33)
-      .define("stone", 40)
-      .define("bridge", 48);
-  }
-
-  _createProps() {
-    this._createBuilding("guild-house", 20, 7, 4, 2);
-    this._createTree(12, 9);
-    this._createTree(28, 10);
-    this._createTree(30, 7);
-    this._createTree(3, 17);
-    this._createTree(24, 18);
-  }
-
-  _createBuilding(id, col, row, footprintWidth, footprintHeight) {
-    const image = this.game.assets.get("guild-house");
-    const object = this.createObject("Guild Hall", { x: col * 16 - 8, y: row * 16 - 64, width: 64, height: 80, tag: "building" });
-    object.draw = ctx => ctx.drawImage(image, object.x, object.y, object.width, object.height);
-    object.depth = object.y + object.height;
-    for (let y = row; y < row + footprintHeight; y++) for (let x = col; x < col + footprintWidth; x++) this.tilemap.setBlocked(x, y);
-    return object;
-  }
-
-  _createTree(col, row) {
-    const image = this.game.assets.get("tree");
-    const object = this.createObject("Tree", { x: col * 16 - 8, y: row * 16 - 40, width: 32, height: 40, tag: "obstacle" });
-    object.draw = ctx => ctx.drawImage(image, object.x, object.y, object.width, object.height);
-    object.depth = row * 16;
-    this.tilemap.setBlocked(col, row);
-    return object;
-  }
-  
   _createPlayer() {
     const sprite = this.characterCatalog.createSprite(
       "engineer-green",
