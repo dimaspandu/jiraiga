@@ -8,7 +8,8 @@
   "rendering": {
     "sampling": "nearest-neighbor",
     "recommendedWorldTileSize": 16,
-    "note": "The renderer scales 32px source tiles to the 16px world grid. Keep imageSmoothingEnabled=false."
+    "sourceInset": 2,
+    "note": "The renderer removes the 2px top and left atlas inset, then scales each tile to the 16px world grid with image smoothing disabled."
   },
   "tiles": {
     "grass": {

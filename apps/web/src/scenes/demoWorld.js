@@ -1,27 +1,44 @@
 import { TilemapRenderer } from "../engine/world/TilemapRenderer.js";
 
+const GRASS_VARIANTS = [3, 4, 6, 7];
+const GRASS_VARIANTS_BY_ROLL = [4, 4, 4, 4, 4, 4, 4, 3, 6, 7];
+
+function terrainVariant(col, row, variantCount) {
+  let hash = Math.imul(col + 1, 73856093) ^ Math.imul(row + 1, 19349663);
+  hash = Math.imul(hash ^ (hash >>> 13), 1274126177);
+  return (hash >>> 0) % variantCount;
+}
+
 export function createDemoWorld(scene) {
   const map = scene.tilemap;
-  map.fill("ground", "grass");
 
   for (let row = 0; row < map.height; row += 1) {
     for (let col = 0; col < map.width; col += 1) {
+      const variation = terrainVariant(col, row, 10);
+      const grassVariant = GRASS_VARIANTS_BY_ROLL[variation];
+      map.setTile("ground", col, row, `grass-${grassVariant}`);
       if ((col * 7 + row * 11) % 37 === 0) map.setTile("detail", col, row, "grass-detail");
     }
   }
 
   for (let col = 0; col < map.width; col += 1) {
     const row = col < 10 ? 15 : col < 20 ? 14 : 13;
-    for (let offset = 0; offset < 3; offset += 1) map.setTile("ground", col, row + offset, "path");
+    for (let offset = 0; offset < 3; offset += 1) {
+      const dirtVariant = 8 + terrainVariant(col, row + offset, 8);
+      map.setTile("ground", col, row + offset, `path-${dirtVariant}`);
+    }
   }
   for (let row = 10; row <= 17; row += 1) {
-    for (let col = 15; col <= 17; col += 1) map.setTile("ground", col, row, "path");
+    for (let col = 15; col <= 17; col += 1) {
+      const dirtVariant = 8 + terrainVariant(col, row, 8);
+      map.setTile("ground", col, row, `path-${dirtVariant}`);
+    }
   }
 
   for (let row = 4; row <= 8; row += 1) {
     for (let col = 4; col <= 9; col += 1) {
       const shore = row === 4 || row === 8 || col === 4 || col === 9;
-      map.setTile("ground", col, row, shore ? "shore" : "water");
+      map.setTile("ground", col, row, shore ? "shore-33" : "water");
       if (!shore) map.setBlocked(col, row);
     }
   }
@@ -33,16 +50,15 @@ export function createDemoWorld(scene) {
     tileset: scene.game.assets.get("tileset"),
     tileSize: 32,
     columns: 8,
+    sourceInset: 2,
   });
+  for (const index of GRASS_VARIANTS) renderer.define(`grass-${index}`, index);
+  for (let index = 8; index < 16; index += 1) renderer.define(`path-${index}`, index);
   renderer
-    .define("grass", 4)
     .define("grass-detail", 1)
-    .define("path", 11)
     .define("water", 24)
-    .define("flower", 56)
-    .define("shore", 33)
-    .define("stone", 40)
-    .define("bridge", 48);
+    .define("shore-33", 33)
+    .define("flower", 56);
 
   createBuilding(scene, "guild-house", 20, 7, 4, 2);
   createTree(scene, 12, 9);

@@ -73,7 +73,7 @@ test("createDemoWorld configures terrain, obstacles, and prop objects", () => {
   const objects = [];
   const scene = {
     tilemap: new TileMap({ width: 34, height: 24 }),
-    game: { assets: { get: key => ({ key }) } },
+    game: { assets: { get: key => ({ key, naturalWidth: 256, naturalHeight: 256 }) } },
     createObject(name, options) {
       const object = { name, ...options };
       objects.push(object);
@@ -83,12 +83,16 @@ test("createDemoWorld configures terrain, obstacles, and prop objects", () => {
 
   const renderer = createDemoWorld(scene);
 
-  assert.equal(scene.tilemap.getTile("ground", 0, 15), "path");
+  assert.equal(scene.tilemap.getTile("ground", 0, 15), "path-10");
   assert.equal(scene.tilemap.getTile("ground", 5, 5), "water");
+  const grassVariants = scene.tilemap.layers.get("ground")
+    .filter(tile => tile?.startsWith("grass-"));
+  assert.ok(grassVariants.every(tile => /^grass-(3|4|6|7)$/.test(tile)));
+  assert.ok(grassVariants.filter(tile => tile === "grass-4").length > grassVariants.length * 0.6);
   assert.equal(scene.tilemap.isBlocked(5, 5), true);
   assert.equal(scene.tilemap.isBlocked(4, 5), false);
   assert.equal(scene.tilemap.isBlocked(20, 7), true);
   assert.equal(scene.tilemap.isBlocked(12, 9), true);
   assert.equal(objects.length, 6);
-  assert.equal(renderer.tiles.get("path"), 11);
+  assert.equal(renderer.tiles.get("path-11"), 11);
 });

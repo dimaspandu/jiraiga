@@ -6,7 +6,7 @@ import { AssetManager } from "../assets/AssetManager.js";
 import { EventBus } from "../events/EventBus.js";
 
 export class Game {
-  constructor({ canvas, pixelRatio = 2, background = "#17251f" } = {}) {
+  constructor({ canvas, pixelRatio = null, background = "#17251f" } = {}) {
     if (!canvas) throw new Error("Game requires a canvas element.");
 
     this.events = new EventBus();
@@ -22,12 +22,14 @@ export class Game {
       render: delta => {
         if (!this.scene) return;
         this.scene.render(delta);
-        this.renderer.render(this.scene);
+        this.renderer.render(this.scene, delta);
       },
     });
     this.loop.onFPS = fps => this.emit("fps", { fps });
     this._resizeObserver = new ResizeObserver(() => this.renderer.resize());
+    this._onWindowResize = () => this.renderer.resize();
     this._resizeObserver.observe(canvas);
+    window.addEventListener("resize", this._onWindowResize);
   }
 
   get scene() {
@@ -89,6 +91,7 @@ export class Game {
     this.assets.dispose();
     this.renderer.dispose();
     this._resizeObserver.disconnect();
+    window.removeEventListener("resize", this._onWindowResize);
     this.events.clear();
   }
 }

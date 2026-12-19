@@ -1,10 +1,20 @@
+const DEFAULT_ZOOM = 2;
+const FOLLOW_RESPONSE = 9;
+
 export class Camera2D {
-  constructor({ x = 0, y = 0, zoom = 2, minZoom = 1, maxZoom = 4 } = {}) {
+  constructor({
+    x = 0,
+    y = 0,
+    zoom = DEFAULT_ZOOM,
+    minZoom = 1,
+    maxZoom = 4,
+  } = {}) {
     this.x = x;
     this.y = y;
-    this.zoom = zoom;
     this.minZoom = minZoom;
     this.maxZoom = maxZoom;
+    this.defaultZoom = this._clampZoom(zoom);
+    this.zoom = this.defaultZoom;
     this.viewportWidth = 1;
     this.viewportHeight = 1;
     this.target = null;
@@ -19,12 +29,19 @@ export class Camera2D {
     this.target = target;
   }
 
-  update() {
-    if (!this.target) return;
+  update(delta = 1 / 60) {
+    if (!this.target || delta <= 0) return;
+
     const targetX = this.target.x + this.target.width / 2;
     const targetY = this.target.y + this.target.height / 2;
-    this.x += (targetX - this.x) * 0.14;
-    this.y += (targetY - this.y) * 0.14;
+    const blend = 1 - Math.exp(-FOLLOW_RESPONSE * delta);
+    this.x += (targetX - this.x) * blend;
+    this.y += (targetY - this.y) * blend;
+  }
+
+  setZoom(zoom) {
+    this.zoom = this._clampZoom(zoom);
+    return this.zoom;
   }
 
   worldToScreen(x, y) {
@@ -50,6 +67,13 @@ export class Camera2D {
       this.x = 0;
       this.y = 0;
     }
-    this.zoom = 2;
+    this.zoom = this.defaultZoom;
+  }
+
+  _clampZoom(zoom) {
+    const minimum = Math.ceil(this.minZoom);
+    const maximum = Math.floor(this.maxZoom);
+    const requestedZoom = Number.isFinite(zoom) ? zoom : DEFAULT_ZOOM;
+    return Math.min(maximum, Math.max(minimum, Math.round(requestedZoom)));
   }
 }

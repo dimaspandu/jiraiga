@@ -20,6 +20,7 @@ export class AppController {
     this.connected = false;
     this.selectedProject = null;
     this.worldGame = null;
+    this.worldZoom = 2;
     this.worldCharacterKey = "";
     this.worldDataStore = new WorldDataStore(workService);
     this.worldData = this.worldDataStore.data;
@@ -112,7 +113,8 @@ export class AppController {
         data: { ...this.worldData, stories: this.getVisibleStories(), characters: this.buildCharacterRoster(), currentUser: this.user },
         selected: this.selected,
         query: this.searchQuery,
-        message: this.message
+        message: this.message,
+        zoom: this.worldZoom,
       });
       if (existingCanvas) this.root.querySelector("#game")?.replaceWith(existingCanvas);
     }
@@ -233,6 +235,15 @@ export class AppController {
     this.root.querySelector("#exit-world")?.addEventListener("click", () => { this.activePanel = ""; location.hash = "#/menu"; });
     this.root.querySelectorAll("[data-panel]").forEach(button => {
       button.addEventListener("click", () => this.openPanel(button.dataset.panel));
+    });
+    this.root.querySelectorAll("[data-camera-zoom]").forEach(button => {
+      button.addEventListener("click", () => {
+        this.worldZoom = Number(button.dataset.cameraZoom);
+        this.worldGame?.scene?.setZoom(this.worldZoom);
+        this.root.querySelectorAll("[data-camera-zoom]").forEach(control => {
+          control.setAttribute("aria-pressed", String(Number(control.dataset.cameraZoom) === this.worldZoom));
+        });
+      });
     });
     this.root.querySelector("#close-panel")?.addEventListener("click", () => { this.activePanel = ""; this.message = ""; this.render(); });
     this.bindPanelDragging();
@@ -590,8 +601,9 @@ export class AppController {
         import("../scenes/DemoScene.js")
       ]);
       if (version !== this.renderVersion || !canvas.isConnected) return;
-      const game = new Game({ canvas, pixelRatio: 2 });
+      const game = new Game({ canvas });
       const scene = new DemoScene(this.selectedProject?.name || "Project World");
+      scene.setZoom(this.worldZoom);
       this.worldGame = game;
       this.worldCharacterKey = "";
       game.on("npc:interact", detail => {

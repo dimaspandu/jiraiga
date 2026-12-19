@@ -19,7 +19,7 @@ function activeContextLabel(selected) {
   return "Free exploration";
 }
 
-function renderTopBar(project) {
+function renderTopBar(project, zoom) {
   const title = project?.name || project?.slug || "Unknown World";
   return `
     <header class="world-topbar">
@@ -31,6 +31,9 @@ function renderTopBar(project) {
         <span><small>NOW EXPLORING</small><strong>${escapeHTML(title)}</strong></span>
       </div>
       <div class="world-top-actions">
+        <div class="world-zoom" role="group" aria-label="Camera zoom">
+          ${[2, 3, 4].map(level => `<button type="button" data-camera-zoom="${level}" aria-pressed="${zoom === level}" aria-label="Set camera zoom to ${level} times">${level}x</button>`).join("")}
+        </div>
         <span class="world-presence"><i></i> CONNECTED</span>
         <button id="exit-world" class="exit-world" type="button">EXIT WORLD ↗</button>
       </div>
@@ -60,7 +63,15 @@ function renderPanel(panel, panelContent, message) {
     </aside>`;
 }
 
-export function worldView({ project, panel = "", data = {}, selected = {}, query = "", message = "" } = {}) {
+export function worldView({
+  project,
+  panel = "",
+  data = {},
+  selected = {},
+  query = "",
+  message = "",
+  zoom = 2,
+} = {}) {
   const panelContent = panel ? renderWorldPanel(panel, data, selected, query) : "";
   const currentContext = activeContextLabel(selected);
 
@@ -68,7 +79,7 @@ export function worldView({ project, panel = "", data = {}, selected = {}, query
     <main class="world-screen">
       <canvas id="game" aria-label="Interactive 2D project world"></canvas>
       <div class="world-vignette" aria-hidden="true"></div>
-      ${renderTopBar(project)}
+      ${renderTopBar(project, zoom)}
       <div class="world-context">
         <span class="context-mark">✧</span>
         <span><small>ACTIVE CONTEXT</small><strong id="active-context">${escapeHTML(currentContext)}</strong></span>

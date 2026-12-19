@@ -7,14 +7,15 @@
 
 ## Renderer settings
 
-Use nearest-neighbor sampling (`ctx.imageSmoothingEnabled = false`). The engine currently draws source tiles at 32×32 into 16×16 world cells. This preserves crisp pixel edges while allowing the camera and character to move smoothly in world space.
+Use nearest-neighbor sampling (`ctx.imageSmoothingEnabled = false`). The atlas has a 2px semi-transparent inset along the top and left edges of each 32px cell; the renderer crops that inset before drawing tiles into 16×16 world cells. The current grid size remains 16 world units to preserve movement, collision, pathfinding, and interaction behavior.
 
 ## Atlas coordinates
 
 For tile index `i`, source coordinates are:
 
 ```js
-const sx = (i % 8) * 32;
-const sy = Math.floor(i / 8) * 32;
-ctx.drawImage(tileset, sx, sy, 32, 32, dx, dy, 16, 16);
+const inset = 2;
+const sx = (i % 8) * 32 + inset;
+const sy = Math.floor(i / 8) * 32 + inset;
+ctx.drawImage(tileset, sx, sy, 30, 30, dx, dy, 16, 16);
 ```

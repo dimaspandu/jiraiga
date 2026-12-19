@@ -7,10 +7,19 @@ import { CharacterController } from "../game/components/CharacterController.js";
 import { CharacterCatalog } from "../game/characters/CharacterCatalog.js";
 import { createDemoWorld } from "./demoWorld.js";
 
+function drawGroundShadow(context, centerX, groundY, opacity) {
+  context.save();
+  context.fillStyle = `rgba(20, 28, 20, ${opacity})`;
+  context.fillRect(centerX - 3, groundY - 3, 6, 1);
+  context.fillRect(centerX - 5, groundY - 2, 10, 1);
+  context.fillRect(centerX - 4, groundY - 1, 8, 1);
+  context.restore();
+}
+
 export class DemoScene extends Scene {
   constructor(worldName = "Project World") {
-    super(worldName, { background: "#17251f" });
-    this.camera = new Camera2D({ zoom: 2.5 });
+    super(worldName, { background: "#294633" });
+    this.camera = new Camera2D({ zoom: 2 });
     this.tilemap = new TileMap({ width: 34, height: 24, tileWidth: 16, tileHeight: 16 });
     this.tilemapRenderer = null;
     this.pathfinder = new Pathfinder(this.tilemap);
@@ -22,7 +31,6 @@ export class DemoScene extends Scene {
     this.pendingNpc = null;
     this.nearbyNpcId = null;
     this.workCharacters = [];
-
   }
 
   async init() {
@@ -57,21 +65,7 @@ export class DemoScene extends Scene {
       const footX = player.x + player.width / 2;
       const footY = player.y + player.height;
 
-      // Draw a soft shadow beneath the character.
-      ctx.save();
-      ctx.fillStyle = "rgba(20, 28, 20, 0.28)";
-      ctx.beginPath();
-      ctx.ellipse(
-        footX,
-        footY - 1,
-        6,
-        2.2,
-        0,
-        0,
-        Math.PI * 2
-      );
-      ctx.fill();
-      ctx.restore();
+      drawGroundShadow(ctx, footX, footY, 0.28);
 
       // Always use the current sprite from the controller.
       const currentSprite = this.playerController?.sprite ?? sprite;
@@ -140,11 +134,8 @@ export class DemoScene extends Scene {
       object.draw = ctx => {
         const footX = object.x + object.width / 2;
         const footY = object.y + object.height;
+        drawGroundShadow(ctx, footX, footY, 0.25);
         ctx.save();
-        ctx.fillStyle = "rgba(20, 28, 20, 0.25)";
-        ctx.beginPath();
-        ctx.ellipse(footX, footY - 1, 6, 2.2, 0, 0, Math.PI * 2);
-        ctx.fill();
         object.npcState.sprite.draw(ctx, footX, footY);
         ctx.font = "5px sans-serif";
         const label = String(character.full_name || character.username || "Adventurer");
@@ -341,5 +332,11 @@ export class DemoScene extends Scene {
   }
   
 
-  resetCamera() { this.camera.reset(this.player); }
+  setZoom(zoom) {
+    return this.camera.setZoom(zoom);
+  }
+
+  resetCamera() {
+    this.camera.reset(this.player);
+  }
 }

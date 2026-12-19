@@ -32,10 +32,16 @@ export class Sprite {
   }
 
   draw(ctx, x, y) {
-    if (!this.image?.complete || !this.image.naturalWidth) return;
+    if (!this.image?.complete
+      || !this.image.naturalWidth
+      || !Number.isFinite(this.frameWidth)
+      || !Number.isFinite(this.frameHeight)
+      || this.frameWidth <= 0
+      || this.frameHeight <= 0) return;
 
-    const columns = Math.max(1, Math.floor(this.image.width / this.frameWidth));
-    const rows = Math.max(1, Math.floor(this.image.height / this.frameHeight));
+    const columns = Math.floor(this.image.naturalWidth / this.frameWidth);
+    const rows = Math.floor(this.image.naturalHeight / this.frameHeight);
+    if (!columns || !rows) return;
     const frame = Math.max(0, Math.min(this.frame, columns * rows - 1));
     const sourceX = (frame % columns) * this.frameWidth;
     const sourceY = Math.floor(frame / columns) * this.frameHeight;
