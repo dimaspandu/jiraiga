@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CharacterCatalog } from "../src/game/characters/CharacterCatalog.js";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { CharacterCatalog, selectAppearanceForAssignee } from "../src/game/characters/CharacterCatalog.js";
 import { CharacterController } from "../src/game/components/CharacterController.js";
 
 const roster = {
@@ -10,7 +13,7 @@ const roster = {
     anchor: { x: 0.5, y: 1 }
   },
   spriteLayouts: {
-    modern: { frameWidth: 32, frameHeight: 40, anchor: { x: 0.5, y: 1 } }
+    modern: { frameWidth: 35, frameHeight: 35, anchor: { x: 0.5, y: 1 } }
   },
   animationProfiles: {
     modern: {
@@ -38,7 +41,7 @@ test("CharacterCatalog preserves the legacy layout and resolves modern character
   const modern = catalog.createSprite("modern");
 
   assert.deepEqual([legacy.frameWidth, legacy.frameHeight], [16, 24]);
-  assert.deepEqual([modern.frameWidth, modern.frameHeight], [32, 40]);
+  assert.deepEqual([modern.frameWidth, modern.frameHeight], [35, 35]);
   assert.deepEqual(catalog.get("modern").animationProfile.directions.up.frames, [12, 13, 14, 15]);
   assert.equal(catalog.list().find(character => character.id === "modern").animationProfile.sit.loop, false);
 });
@@ -76,4 +79,24 @@ test("Legacy character controllers safely ignore unsupported sitting", () => {
 
   assert.equal(controller.sit(), false);
   assert.equal(controller.state, "idle");
+});
+
+test("assignee appearance selection is stable regardless of roster order", () => {
+  const appearances = [{ id: "team-01" }, { id: "team-02" }, { id: "team-03" }, { id: "team-04" }];
+  const first = selectAppearanceForAssignee(4821, appearances);
+  const reordered = selectAppearanceForAssignee(4821, [...appearances].reverse());
+  assert.equal(first.id, reordered.id);
+  assert.equal(selectAppearanceForAssignee(4821, []), null);
+});
+
+test("active character manifest uses 35px v02 sheets for player and assignee roster", async () => {
+  const directory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../public/assets/characters");
+  const manifest = JSON.parse(await readFile(path.join(directory, "roster.json"), "utf8"));
+  const layout = manifest.spriteLayouts["office-v02"];
+  assert.deepEqual([layout.frameWidth, layout.frameHeight, layout.columns, layout.rows], [35, 35, 4, 5]);
+  assert.equal(manifest.characters.length, 9);
+  assert.equal(manifest.characters[0].id, "player-hero");
+  assert.equal(manifest.characters[0].image, "/assets/hero.png");
+  assert.deepEqual(manifest.characters.slice(1).map(character => character.image), Array.from({ length: 8 }, (_, index) => `/assets/characters/v02/hero-${index + 1}.png`));
+  assert.ok(manifest.characters.every(character => character.spriteLayout === "office-v02" && character.animationProfile === "office-v02"));
 });

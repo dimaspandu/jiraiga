@@ -1,5 +1,18 @@
 import { Sprite } from "../../engine/components/Sprite.js";
 
+/** Selects a stable team appearance from an assignee identifier. */
+export function selectAppearanceForAssignee(assigneeId, appearances = []) {
+  if (!appearances.length) return null;
+  const value = String(assigneeId ?? "unknown");
+  let hash = 2166136261;
+  for (let index = 0; index < value.length; index++) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  const stableAppearances = [...appearances].sort((left, right) => String(left.id).localeCompare(String(right.id)));
+  return stableAppearances[(hash >>> 0) % stableAppearances.length];
+}
+
 /**
  * Loads and exposes the available character appearances.
  * The catalog keeps roster metadata separate from gameplay behavior.

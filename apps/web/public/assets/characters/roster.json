@@ -1,5 +1,5 @@
 {
-  "version": "0.4.0",
+  "version": "0.5.0",
   "sharedSpriteLayout": {
     "frameWidth": 16,
     "frameHeight": 24,
@@ -17,9 +17,9 @@
     }
   },
   "spriteLayouts": {
-    "hero-v2": {
-      "frameWidth": 32,
-      "frameHeight": 40,
+    "office-v02": {
+      "frameWidth": 35,
+      "frameHeight": 35,
       "columns": 4,
       "rows": 5,
       "anchor": {
@@ -29,117 +29,139 @@
     }
   },
   "animationProfiles": {
-    "hero-v2": {
+    "office-v02": {
       "frameDuration": 0.14,
       "directions": {
-        "down": { "frames": [0, 1, 2, 3], "idleFrame": 1 },
-        "left": { "frames": [4, 5, 6, 7], "idleFrame": 5 },
-        "right": { "frames": [8, 9, 10, 11], "idleFrame": 9 },
-        "up": { "frames": [12, 13, 14, 15], "idleFrame": 13 }
+        "down": {
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "idleFrame": 0
+        },
+        "left": {
+          "frames": [
+            4,
+            5,
+            6,
+            7
+          ],
+          "idleFrame": 4
+        },
+        "right": {
+          "frames": [
+            8,
+            9,
+            10,
+            11
+          ],
+          "idleFrame": 8
+        },
+        "up": {
+          "frames": [
+            12,
+            13,
+            14,
+            15
+          ],
+          "idleFrame": 12
+        }
       },
-      "sit": { "frames": [16, 17, 18, 19], "frameDuration": 0.2, "loop": false }
+      "sit": {
+        "frames": [
+          16,
+          17,
+          18,
+          19
+        ],
+        "frameDuration": 0.2,
+        "loop": false
+      }
     }
   },
   "characters": [
     {
-      "id": "engineer-green",
-      "name": "Greenhill",
+      "id": "player-hero",
+      "name": "Arga",
       "image": "/assets/hero.png",
-      "spriteLayout": "hero-v2",
-      "animationProfile": "hero-v2",
-      "role": "general",
-      "outfit": "field-green",
-      "palette": "green",
-      "description": "Balanced field outfit."
+      "spriteLayout": "office-v02",
+      "animationProfile": "office-v02",
+      "role": "player",
+      "description": "Primary player character."
     },
     {
-      "id": "engineer-1",
-      "name": "Adventurer 1",
-      "image": "/assets/characters/hero-1.png",
-      "spriteLayout": "hero-v2",
-      "animationProfile": "hero-v2",
-      "role": "general",
-      "outfit": "field-one",
-      "palette": "brown",
-      "description": "Field adventurer appearance."
+      "id": "team-01",
+      "name": "Team Member 01",
+      "image": "/assets/characters/v02/hero-1.png",
+      "spriteLayout": "office-v02",
+      "animationProfile": "office-v02",
+      "role": "assignee",
+      "description": "Team assignee appearance."
     },
     {
-      "id": "engineer-2",
-      "name": "Adventurer 2",
-      "image": "/assets/characters/hero-2.png",
-      "spriteLayout": "hero-v2",
-      "animationProfile": "hero-v2",
-      "role": "general",
-      "outfit": "field-two",
-      "palette": "navy",
-      "description": "Field adventurer appearance."
+      "id": "team-02",
+      "name": "Team Member 02",
+      "image": "/assets/characters/v02/hero-2.png",
+      "spriteLayout": "office-v02",
+      "animationProfile": "office-v02",
+      "role": "assignee",
+      "description": "Team assignee appearance."
     },
     {
-      "id": "engineer-3",
-      "name": "Adventurer 3",
-      "image": "/assets/characters/hero-3.png",
-      "spriteLayout": "hero-v2",
-      "animationProfile": "hero-v2",
-      "role": "general",
-      "outfit": "field-three",
-      "palette": "violet",
-      "description": "Field adventurer appearance."
+      "id": "team-03",
+      "name": "Team Member 03",
+      "image": "/assets/characters/v02/hero-3.png",
+      "spriteLayout": "office-v02",
+      "animationProfile": "office-v02",
+      "role": "assignee",
+      "description": "Team assignee appearance."
     },
     {
-      "id": "engineer-4",
-      "name": "Adventurer 4",
-      "image": "/assets/characters/hero-4.png",
-      "spriteLayout": "hero-v2",
-      "animationProfile": "hero-v2",
-      "role": "general",
-      "outfit": "field-four",
-      "palette": "gray",
-      "description": "Field adventurer appearance."
+      "id": "team-04",
+      "name": "Team Member 04",
+      "image": "/assets/characters/v02/hero-4.png",
+      "spriteLayout": "office-v02",
+      "animationProfile": "office-v02",
+      "role": "assignee",
+      "description": "Team assignee appearance."
     },
     {
-      "id": "engineer-blue",
-      "name": "Azure",
-      "image": "/assets/characters/hero-blue.png",
-      "role": "developer",
-      "outfit": "guild-blue",
-      "palette": "blue",
-      "description": "Blue guild outfit with warm scarf accent."
+      "id": "team-05",
+      "name": "Team Member 05",
+      "image": "/assets/characters/v02/hero-5.png",
+      "spriteLayout": "office-v02",
+      "animationProfile": "office-v02",
+      "role": "assignee",
+      "description": "Team assignee appearance."
     },
     {
-      "id": "engineer-rust",
-      "name": "Ember",
-      "image": "/assets/characters/hero-rust.png",
-      "role": "reviewer",
-      "outfit": "trail-rust",
-      "palette": "rust",
-      "description": "Earth-tone outfit for reviewers."
+      "id": "team-06",
+      "name": "Team Member 06",
+      "image": "/assets/characters/v02/hero-6.png",
+      "spriteLayout": "office-v02",
+      "animationProfile": "office-v02",
+      "role": "assignee",
+      "description": "Team assignee appearance."
     },
     {
-      "id": "engineer-violet",
-      "name": "Iris",
-      "image": "/assets/characters/hero-violet.png",
-      "role": "designer",
-      "outfit": "violet-guild",
-      "palette": "violet",
-      "description": "Violet outfit for design contributors."
+      "id": "team-07",
+      "name": "Team Member 07",
+      "image": "/assets/characters/v02/hero-7.png",
+      "spriteLayout": "office-v02",
+      "animationProfile": "office-v02",
+      "role": "assignee",
+      "description": "Team assignee appearance."
     },
     {
-      "id": "engineer-teal",
-      "name": "River",
-      "image": "/assets/characters/hero-teal.png",
-      "role": "qa",
-      "outfit": "teal-field",
-      "palette": "teal",
-      "description": "Teal outfit for quality contributors."
-    },
-    {
-      "id": "engineer-rose",
-      "name": "Bloom",
-      "image": "/assets/characters/hero-rose.png",
-      "role": "product",
-      "outfit": "rose-field",
-      "palette": "rose",
-      "description": "Rose outfit for product contributors."
+      "id": "team-08",
+      "name": "Team Member 08",
+      "image": "/assets/characters/v02/hero-8.png",
+      "spriteLayout": "office-v02",
+      "animationProfile": "office-v02",
+      "role": "assignee",
+      "description": "Team assignee appearance."
     }
   ]
 }

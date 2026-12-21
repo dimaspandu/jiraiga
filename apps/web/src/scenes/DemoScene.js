@@ -4,7 +4,7 @@ import { TileMap } from "../engine/world/TileMap.js";
 import { Sprite } from "../engine/components/Sprite.js";
 import { Pathfinder } from "../engine/world/Pathfinder.js";
 import { CharacterController } from "../game/components/CharacterController.js";
-import { CharacterCatalog } from "../game/characters/CharacterCatalog.js";
+import { CharacterCatalog, selectAppearanceForAssignee } from "../game/characters/CharacterCatalog.js";
 import { createDemoWorld } from "./demoWorld.js";
 
 function drawGroundShadow(context, centerX, groundY, opacity) {
@@ -48,7 +48,7 @@ export class DemoScene extends Scene {
   }
 
   _createPlayer() {
-    const character = this.characterCatalog.get("engineer-green");
+    const character = this.characterCatalog.get("player-hero");
     const sprite = this.characterCatalog.createSprite(
       character.id,
       { scale: 1 }
@@ -98,7 +98,7 @@ export class DemoScene extends Scene {
     this.nearbyNpcId = null;
 
     const occupied = new Set();
-    const palette = this.characterCatalog.list().filter(character => character.id !== "engineer-green");
+    const palette = this.characterCatalog.list().filter(character => character.role === "assignee");
     const candidates = [];
     for (let row = 2; row < this.tilemap.height - 2; row++) {
       for (let col = 2; col < this.tilemap.width - 2; col++) {
@@ -114,7 +114,7 @@ export class DemoScene extends Scene {
       if (!available.length) return;
       const pick = available[Math.floor(Math.random() * available.length)];
       occupied.add(`${pick.col},${pick.row}`);
-      const appearance = palette[index % Math.max(1, palette.length)] || this.characterCatalog.list()[0];
+      const appearance = selectAppearanceForAssignee(character.id, palette) || this.characterCatalog.list()[0];
       const sprite = this.characterCatalog.createSprite(appearance.id, { scale: 1 });
       const object = this.createObject(character.full_name || character.username || `Adventurer ${index + 1}`, {
         x: pick.col * 16,

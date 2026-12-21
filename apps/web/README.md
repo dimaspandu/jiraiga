@@ -1,4 +1,4 @@
-# Jiraiga Web v0.10.3
+# Jiraiga Web v0.10.4
 
 Game-first personal work explorer for a self-hosted Taiga workspace. The frontend uses Vanilla JavaScript ES modules and the existing Canvas 2D engine.
 
@@ -122,3 +122,13 @@ Never commit `.env` files, access tokens, refresh tokens, session IDs, or privat
 - A small in-world speech bubble appears intermittently above the NPC and follows its world position. It cycles through assigned Tasks whose Taiga status is not marked closed or Done/Completed.
 - NPC movement is presentation-only. Assignment and task status continue to come from Taiga.
 - The UI theme is an original modern sci-fi fantasy treatment with midnight/navy panels, electric-blue/cyan highlights, subtle neon edges, and compact game HUD typography.
+
+
+## Character assets (v0.10.4)
+
+- The player character uses the approved Arga master at `public/assets/hero.png`.
+- Assignee NPCs use the eight appearances in `public/assets/characters/v02/hero-1.png` through `hero-8.png`.
+- All active sheets are 140 × 175 px PNG RGBA images with a 4 × 5 grid of 35 × 35 px frames.
+- Direction rows are down, left, right, and up; the fifth row is the sitting animation.
+- NPC appearance assignment is deterministic by Taiga assignee ID, independent of roster ordering.
+- Character art is rendered with smoothing disabled to preserve pixel edges.
