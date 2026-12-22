@@ -172,3 +172,24 @@ test("Sprite extracts the final frame from the verified 3 by 4 sheet without str
   assert.deepEqual([destinationWidth, destinationHeight], [16, 24]);
   assert.equal(context.imageSmoothingEnabled, true);
 });
+
+test("Sprite aligns each frame's visible bottom edge to the ground baseline", () => {
+  const context = new MockContext2D();
+  const sprite = new Sprite({
+    image: { complete: true, naturalWidth: 70, naturalHeight: 35 },
+    frameWidth: 35,
+    frameHeight: 35,
+    frameBottomOffsets: [2, 0],
+    anchorX: 0.5,
+    anchorY: 1,
+    scale: 2,
+  });
+
+  sprite.setFrame(0);
+  sprite.draw(context, 50, 100);
+  assert.equal(context.drawCalls[0].args[6], 34); // 100 - 70 + (2 * 2)
+
+  sprite.setFrame(1);
+  sprite.draw(context, 50, 100);
+  assert.equal(context.drawCalls[1].args[6], 30); // 100 - 70
+});

@@ -20,7 +20,7 @@ export class DemoScene extends Scene {
   constructor(worldName = "Project World") {
     super(worldName, { background: "#294633" });
     this.camera = new Camera2D({ zoom: 2 });
-    this.tilemap = new TileMap({ width: 34, height: 24, tileWidth: 16, tileHeight: 16 });
+    this.tilemap = new TileMap({ width: 56, height: 40, tileWidth: 16, tileHeight: 16 });
     this.tilemapRenderer = null;
     this.pathfinder = new Pathfinder(this.tilemap);
     this.player = null;

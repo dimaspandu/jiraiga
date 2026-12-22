@@ -1,0 +1,108 @@
+{
+  "name": "Jiraiga Living World",
+  "version": "0.10.6",
+  "dimensions": {
+    "columns": 56,
+    "rows": 40,
+    "tileWidth": 16,
+    "tileHeight": 16,
+    "worldWidth": 896,
+    "worldHeight": 640
+  },
+  "districts": [
+    {
+      "id": "office-district",
+      "name": "Office District",
+      "bounds": {
+        "x": 22,
+        "y": 3,
+        "width": 15,
+        "height": 18
+      },
+      "landmark": "Jiraiga Office"
+    },
+    {
+      "id": "central-park",
+      "name": "Central Park",
+      "bounds": {
+        "x": 18,
+        "y": 11,
+        "width": 20,
+        "height": 12
+      },
+      "features": [
+        "stone plaza",
+        "flower patches",
+        "tree groves"
+      ]
+    },
+    {
+      "id": "riverside",
+      "name": "Riverside",
+      "bounds": {
+        "x": 5,
+        "y": 0,
+        "width": 7,
+        "height": 40
+      },
+      "features": [
+        "north-south river",
+        "three wooden crossings"
+      ]
+    },
+    {
+      "id": "east-pond",
+      "name": "East Pond",
+      "bounds": {
+        "x": 38,
+        "y": 3,
+        "width": 10,
+        "height": 9
+      },
+      "features": [
+        "pond",
+        "shoreline",
+        "meadow paths"
+      ]
+    },
+    {
+      "id": "south-garden",
+      "name": "South Garden",
+      "bounds": {
+        "x": 14,
+        "y": 28,
+        "width": 9,
+        "height": 8
+      },
+      "features": [
+        "garden pond",
+        "flower patches",
+        "woodland edge"
+      ]
+    },
+    {
+      "id": "town-center",
+      "name": "Town Center",
+      "bounds": {
+        "x": 37,
+        "y": 18,
+        "width": 12,
+        "height": 18
+      },
+      "features": [
+        "connected paved paths",
+        "decorative groves"
+      ]
+    }
+  ],
+  "runtime": {
+    "atlas": "/assets/tileset.png",
+    "atlasManifest": "/assets/tileset.json",
+    "tileColumns": 8,
+    "tileRows": 8,
+    "sourceTileSize": 32,
+    "worldTileSize": 16,
+    "sampling": "nearest-neighbor",
+    "collision": "TileMap collision layer"
+  }
+}

@@ -1,6 +1,6 @@
 {
-  "name": "Jiraiga Greenhill Environment Pack",
-  "version": "0.2.0",
+  "name": "Jiraiga Living World Environment Pack",
+  "version": "0.3.0",
   "tileSize": 32,
   "columns": 8,
   "rows": 8,
@@ -112,5 +112,19 @@
     "wood": "#98613a",
     "flowerPink": "#e88ca6",
     "flowerYellow": "#f4c94f"
-  }
+  },
+  "world": {
+    "widthTiles": 56,
+    "heightTiles": 40,
+    "tileWidth": 16,
+    "tileHeight": 16,
+    "worldWidth": 896,
+    "worldHeight": 640
+  },
+  "runtimeNotes": [
+    "The production runtime atlas remains 8 columns by 8 rows of 32px source tiles.",
+    "World tiles render at 16x16 with nearest-neighbor sampling.",
+    "Ground and detail layers are visual only; collision is maintained independently by TileMap.",
+    "The expanded world is generated in src/scenes/demoWorld.js using deterministic tile variation."
+  ]
 }

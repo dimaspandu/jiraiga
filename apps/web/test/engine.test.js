@@ -69,10 +69,10 @@ test("EventBus unsubscribes listeners and removes empty event entries", () => {
   assert.equal(bus.listeners.has("ready"), false);
 });
 
-test("createDemoWorld configures terrain, obstacles, and prop objects", () => {
+test("createDemoWorld builds the expanded districts, terrain and obstacle layout", () => {
   const objects = [];
   const scene = {
-    tilemap: new TileMap({ width: 34, height: 24 }),
+    tilemap: new TileMap({ width: 56, height: 40 }),
     game: { assets: { get: key => ({ key, naturalWidth: 256, naturalHeight: 256 }) } },
     createObject(name, options) {
       const object = { name, ...options };
@@ -82,17 +82,25 @@ test("createDemoWorld configures terrain, obstacles, and prop objects", () => {
   };
 
   const renderer = createDemoWorld(scene);
+  const { tilemap } = scene;
 
-  assert.equal(scene.tilemap.getTile("ground", 0, 15), "path-10");
-  assert.equal(scene.tilemap.getTile("ground", 5, 5), "water");
-  const grassVariants = scene.tilemap.layers.get("ground")
+  assert.equal(tilemap.width, 56);
+  assert.equal(tilemap.height, 40);
+  assert.ok(tilemap.getTile("ground", 0, 21).startsWith("path-"));
+  assert.match(tilemap.getTile("ground", 8, 5), /^tile-(2[4-9]|3[01])$/);
+  assert.ok(tilemap.getTile("ground", 29, 15).startsWith("stone-"));
+  assert.equal(tilemap.isBlocked(8, 5), true);
+  assert.equal(tilemap.isBlocked(7, 5), false);
+  assert.equal(tilemap.isBlocked(25, 4), true);
+  assert.equal(tilemap.isBlocked(3, 4), true);
+  const crossing = new Pathfinder(tilemap).findPath({ col: 3, row: 21 }, { col: 13, row: 21 });
+  assert.ok(crossing.length > 0, "the main road should remain connected across the river bridge");
+
+  const grassVariants = tilemap.layers.get("ground")
     .filter(tile => tile?.startsWith("grass-"));
-  assert.ok(grassVariants.every(tile => /^grass-(3|4|6|7)$/.test(tile)));
-  assert.ok(grassVariants.filter(tile => tile === "grass-4").length > grassVariants.length * 0.6);
-  assert.equal(scene.tilemap.isBlocked(5, 5), true);
-  assert.equal(scene.tilemap.isBlocked(4, 5), false);
-  assert.equal(scene.tilemap.isBlocked(20, 7), true);
-  assert.equal(scene.tilemap.isBlocked(12, 9), true);
-  assert.equal(objects.length, 6);
-  assert.equal(renderer.tiles.get("path-11"), 11);
+  assert.ok(grassVariants.length > 100);
+  assert.ok(grassVariants.every(tile => /^grass-(0|1|3|4|6|7)$/.test(tile)));
+  assert.equal(objects.length, 19);
+  assert.equal(renderer.tiles.get("stone-40"), 40);
+  assert.equal(renderer.tiles.get("tile-63"), 63);
 });

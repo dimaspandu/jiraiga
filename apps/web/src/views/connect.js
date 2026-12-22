@@ -41,7 +41,7 @@ export function connectView(state = {}) {
           <p id="connect-message" class="gate-message" role="status" aria-live="polite">${escapeHTML(message)}</p>
           <button id="show-connect-guide" class="gate-guide-link" type="button">How do I get this JSON?</button>
         </form>
-          <footer class="gate-footer"><span>CONNECTED TO YOUR SELF-HOSTED TAIGA</span><span>JIRAIGA · 0.10.3</span></footer>
+          <footer class="gate-footer"><span>CONNECTED TO YOUR SELF-HOSTED TAIGA</span><span>JIRAIGA · 0.10.5</span></footer>
       </section>
       <aside class="gate-art" aria-hidden="true">
         <div class="gate-art__sun"></div><div class="gate-art__mountain gate-art__mountain--back"></div>

@@ -7,6 +7,7 @@ export class Sprite {
     scale = 1,
     offsetX = 0,
     offsetY = 0,
+    frameBottomOffsets = [],
     anchorX = 0.5,
     anchorY = 1,
     alpha = 1,
@@ -20,6 +21,7 @@ export class Sprite {
       scale,
       offsetX,
       offsetY,
+      frameBottomOffsets,
       anchorX,
       anchorY,
       alpha,
@@ -58,7 +60,7 @@ export class Sprite {
       this.frameWidth,
       this.frameHeight,
       x - width * this.anchorX + this.offsetX,
-      y - height * this.anchorY + this.offsetY,
+      y - height * this.anchorY + this.offsetY + (this.frameBottomOffsets[frame] ?? 0) * this.scale,
       width,
       height
     );

@@ -132,3 +132,10 @@ Never commit `.env` files, access tokens, refresh tokens, session IDs, or privat
 - Direction rows are down, left, right, and up; the fifth row is the sitting animation.
 - NPC appearance assignment is deterministic by Taiga assignee ID, independent of roster ordering.
 - Character art is rendered with smoothing disabled to preserve pixel edges.
+
+
+## v0.10.6 — Character Ground Alignment
+
+- Sprite frames now measure their visible alpha bounds and compensate for transparent bottom padding per frame.
+- The visible shoe pixels are aligned to the world ground baseline, keeping the ground shadow directly beneath the character during idle, walking, and sitting frames.
+- This preserves the 35×35 sprite layout and the existing 16×24 logical movement hitbox; pathfinding and API behavior are unchanged.
