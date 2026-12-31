@@ -27,7 +27,7 @@ export CORS_ALLOWED_ORIGINS=http://localhost:5173
 go run ./cmd/server
 ```
 
-The service does not parse `.env` files; `.env.example` documents the supported environment variables.
+The service does not parse `.env` files; `.env.example` documents the supported environment variables. For Docker deployments, use the root `.env.example` instead.
 
 The service listens on `http://localhost:8080` by default.
 
